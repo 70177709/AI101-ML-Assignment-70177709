@@ -1,0 +1,48 @@
+# Dataset files (do not commit datasets to GitHub)
+data/*.csv
+data/*.zip
+data/*.jpg
+data/*.png
+data/*.txt
+**/data/*.csv
+**/data/*.zip
+**/data/*.jpg
+**/data/*.png
+**/data/*.txt
+**/data/Images/
+**/data/Flickr8k_Dataset/
+**/data/Flickr8k_text/
+
+# Model checkpoints & large serialized artifacts (> 50 MB)
+*.pt
+*.pth
+*.h5
+*.pkl
+*.joblib
+*.ckpt
+*.safetensors
+
+# Python virtual environments & caches
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+
+# OS & editor files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,18 @@
+# Python 3.11 (AI-101 ai-lab environment)
+numpy
+pandas
+scikit-learn
+matplotlib
+seaborn
+lightgbm
+xgboost
+ucimlrepo
+kaggle
+torch
+transformers
+datasets
+evaluate
+sacrebleu
+rouge-score
+nltk
+jupyter
