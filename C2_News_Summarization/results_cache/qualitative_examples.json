@@ -1,0 +1,52 @@
+[
+  {
+    "test_idx": 0,
+    "article_lead": "(CNN) I see signs of a revolution everywhere. I see it in the op-ed pages of the newspapers, and on the state ballots in nearly half the country. I see it in politicians who once preferred to play it safe with this explosive issue but are now willing to stake their political futures on it. I see the revolution in the eyes of sterling scientists, previously reluctant to dip a toe into this heavily stigmatized world, who are diving in head first. I",
+    "reference": "CNN's Dr. Sanjay Gupta says we should legalize medical marijuana now .\nHe says he knows how easy it is do nothing \"because I did nothing for too long\"",
+    "lead3": "(CNN) I see signs of a revolution everywhere. I see it in the op-ed pages of the newspapers, and on the state ballots in nearly half the country. I see it in politicians who once preferred to play it safe with this explosive issue but are now willing to stake their political futures on it.",
+    "t5_summary": "[Run on Colab T4 GPU for T5-small summary]",
+    "bart_summary": "[Run on Colab T4 GPU for BART-base summary]",
+    "t5_unsupported": [],
+    "bart_unsupported": []
+  },
+  {
+    "test_idx": 42,
+    "article_lead": "Thierry Henry has criticised Arsenal's recent dealings in the transfer window and has urged his former side to purchase four top players in the summer. The Frenchman believes Arsenal need a goalkeeper, centre back, defensive midfielder and striker if they are to have any chance of winning the Barclays Premier League title. Henry, who was speaking after Arsenal's goalless draw with Chelsea, also hit out at Olivier Giroud by claiming the Gunners wi",
+    "reference": "Thierry Henry hit out at Arsenal striker Olivier Giroud after Chelsea draw .\nThe Sky Sports pundit does not believe Giroud can lead side to glory .\nArsenal need four 'top quality' stars to challenge for Premier League title .\nHenry's former side drew 0-0 with Chelsea at the Emirates Stadium .\nREAD:\u00a0Arsenal needed to ask different questions of the Chelsea defence .",
+    "lead3": "Thierry Henry has criticised Arsenal's recent dealings in the transfer window and has urged his former side to purchase four top players in the summer. The Frenchman believes Arsenal need a goalkeeper, centre back, defensive midfielder and striker if they are to have any chance of winning the Barclays Premier League title. Henry, who was speaking after Arsenal's goalless draw with Chelsea, also hit out at Olivier Giroud by claiming the Gunners will struggle to win the league if his fellow countryman is to remain as the club's first choice striker.",
+    "t5_summary": "[Run on Colab T4 GPU for T5-small summary]",
+    "bart_summary": "[Run on Colab T4 GPU for BART-base summary]",
+    "t5_unsupported": [],
+    "bart_unsupported": []
+  },
+  {
+    "test_idx": 128,
+    "article_lead": "Two Maryland parents whose hands-off 'free-range' parenting got their children picked up by police yet again on Sunday are now vowing to file a lawsuit. Danielle and Alexander Meitiv have been cited multiple times for allowing their son Rafi, 10, and daughter Dvora, 6, roam free in their suburban neighborhood. But the Meitivs, both of them scientists, say authorities crossed a line over the weekend when they picked up Rafi and Dvora and held them",
+    "reference": "Police seized Rafi, 10, and Dvora, 6, in a Maryland park on Sunday and their parents say they weren't reunited by CPS for hours .\nScientists Danielle and Alexander Meitiv believe in 'free range parenting' meaning the children are afforded total independence from infancy .\nThe Meitivs\u00a0were found guilty of neglect in March. After Sunday's incident they were forced sign a paper pledging not to leave them unattended .",
+    "lead3": "Two Maryland parents whose hands-off 'free-range' parenting got their children picked up by police yet again on Sunday are now vowing to file a lawsuit. Danielle and Alexander Meitiv have been cited multiple times for allowing their son Rafi, 10, and daughter Dvora, 6, roam free in their suburban neighborhood. But the Meitivs, both of them scientists, say authorities crossed a line over the weekend when they picked up Rafi and Dvora and held them nearly six hours without food before allowing them to reunite with their parents.",
+    "t5_summary": "[Run on Colab T4 GPU for T5-small summary]",
+    "bart_summary": "[Run on Colab T4 GPU for BART-base summary]",
+    "t5_unsupported": [],
+    "bart_unsupported": []
+  },
+  {
+    "test_idx": 512,
+    "article_lead": "A man was allegedly bashed by a family with glass bottles and windscreen wipers at a McDonald's drive-through after he waved at them thinking they were his friends. Colin Mcinerney, 28, claims he was beaten and had his head stomped on by a man, two teenagers and a boy aged only about 10 on Friday night at the fast food restaurant in Coolalinga near Darwin. The man's 22-year-old girlfriend, Rachael Sheppard, told the NT News he had just gestured a",
+    "reference": "Colin Mcinerney, 28, was allegedly beaten outside Darwin McDonald's .\nHe says he gestured at family on Friday night  thinking they were his friends .\nColin pulled up at McDonald's drive-through before the other driver got out and allegedly started bashing him .\nWindscreen wipers and bottles were allegedly used to beat him .\nPolice say the two vehicles pulled up at traffic lights and 35-year-old man took offence to Colin's gesture .\nColin, the 35-year-old man and his 36-year-old female companion were all arrested over the incident but later released without charge .",
+    "lead3": "A man was allegedly bashed by a family with glass bottles and windscreen wipers at a McDonald's drive-through after he waved at them thinking they were his friends. Colin Mcinerney, 28, claims he was beaten and had his head stomped on by a man, two teenagers and a boy aged only about 10 on Friday night at the fast food restaurant in Coolalinga near Darwin. The man's 22-year-old girlfriend, Rachael Sheppard, told the NT News he had just gestured at the family by waving with his little pinky as people do in Darwin.",
+    "t5_summary": "[Run on Colab T4 GPU for T5-small summary]",
+    "bart_summary": "[Run on Colab T4 GPU for BART-base summary]",
+    "t5_unsupported": [],
+    "bart_unsupported": []
+  },
+  {
+    "test_idx": 1024,
+    "article_lead": "Plans for a 'rainbow' zebra crossing to support gay rights could be abandoned amid fears it would cause hallucinations for dementia sufferers. The brightly coloured pedestrian crossing\u00a0was due to be installed in Totnes in Devon - the first in Europe - as a mark of the town's pride for its gay community. But experts have warned that painting the road different colours could have side-effects for people with Alzheimer's. Scroll down for video . Pla",
+    "reference": "The brightly coloured crossing was due to be installed in Totnes in Devon .\nWas planned to be Europe's first rainbow crossing in support of gay rights .\nBut experts warn they could have side-effects for  Alzheimer's sufferers .",
+    "lead3": "Plans for a 'rainbow' zebra crossing to support gay rights could be abandoned amid fears it would cause hallucinations for dementia sufferers. The brightly coloured pedestrian crossing\u00a0was due to be installed in Totnes in Devon - the first in Europe - as a mark of the town's pride for its gay community. But experts have warned that painting the road different colours could have side-effects for people with Alzheimer's.",
+    "t5_summary": "[Run on Colab T4 GPU for T5-small summary]",
+    "bart_summary": "[Run on Colab T4 GPU for BART-base summary]",
+    "t5_unsupported": [],
+    "bart_unsupported": []
+  }
+]

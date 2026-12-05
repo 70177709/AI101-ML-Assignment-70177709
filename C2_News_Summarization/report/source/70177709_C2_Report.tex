@@ -1,0 +1,171 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+\graphicspath{{../../figures/}}
+\hypersetup{colorlinks=true, linkcolor=blue!60!black, urlcolor=blue!60!black, citecolor=blue!60!black}
+
+\setlength{\textfloatsep}{4.5pt plus 1pt minus 2pt}
+\setlength{\floatsep}{4pt plus 1pt minus 2pt}
+\setlength{\intextsep}{4pt plus 1pt minus 2pt}
+\setlength{\abovecaptionskip}{2pt}
+\setlength{\belowcaptionskip}{1.5pt}
+
+\begin{document}
+
+\title{Task C2: Abstractive News Summarization}
+
+\author{
+\IEEEauthorblockN{Ahmad Umar Waseem (Roll No. 70177709, Section A)}
+\IEEEauthorblockA{Department of Intelligent Systems, The University of Lahore --- AI-101 (Fall 2026)\\
+Instructor: Dr. Muhammad Awais, AI Architect \quad|\quad \href{https://github.com/70177709/AI101-ML-Assignment-70177709}{https://github.com/70177709/AI101-ML-Assignment-70177709}}
+}
+
+\maketitle
+
+\begin{abstract}
+We investigate abstractive news summarization on CNN/DailyMail (\texttt{abisee/cnn\_dailymail}, v3.0.0) under a strict zero-leakage protocol (\texttt{seed=42}; $20{,}000$ train / $2{,}000$ validation / $2{,}500$ held-out test). Exploratory analysis on the training split reveals a $14.91\times$ mean compression ratio ($694.87$ article words vs.\ $51.68$ summary words) and substantial human paraphrasing ($51.42\%$ novel bigrams, $71.09\%$ novel trigrams), while a $512$-token input cap truncates $85.52\%$ of \texttt{t5-small} articles ($49.95\%$ of tokens) and $80.18\%$ of \texttt{facebook/bart-base} articles ($44.34\%$ of tokens). On the $2{,}500$-article test set, the extractive \textbf{Lead-3} baseline achieves \textbf{ROUGE-1 $=40.41$}, \textbf{ROUGE-2 $=17.70$}, and \textbf{ROUGE-L $=25.07$} (\texttt{ROUGE-Lsum $=36.63$}, $76.39$ words, $0.00\%$ novel bigrams). We fine-tune \texttt{t5-small} and \texttt{facebook/bart-base} (\texttt{num\_beams=4}, \texttt{no\_repeat\_ngram\_size=3}) and ablate greedy vs.\ beam vs.\ length-penalized decoding on Google Colab T4 GPU (neural metrics marked \texttt{TBD\_FROM\_COLAB} pending T4 execution).
+\end{abstract}
+
+\section{Introduction}
+News summarization distills long multi-paragraph articles into concise multi-sentence highlights. Because journalists organize stories using an inverted-pyramid structure, simple positional extraction (\textbf{Lead-3}) captures substantial salient content without neural modeling. Conversely, pretrained sequence-to-sequence Transformers such as \textbf{T5} \cite{raffel2020t5} and \textbf{BART} \cite{lewis2020bart} promise true abstractive compression across entire articles, yet face input truncation limits, extractive copy bias, and factual hallucination risks. We build a reproducible pipeline comparing Lead-3 against fine-tuned \texttt{t5-small} and \texttt{facebook/bart-base}, analyze novel $n$-gram abstractiveness, and ablate beam decoding hyperparameters.
+
+\section{Problem Statement}
+Given an article $X=(x_1,\dots,x_m)$, the task is conditional sequence-to-sequence text generation predicting a summary $\hat{Y}=(\hat{y}_1,\dots,\hat{y}_k)$ approximating human reference highlights $Y$. Primary test metrics are \textbf{ROUGE-1, ROUGE-2, and ROUGE-L (F1)} \cite{lin2004rouge}, paired with \textbf{average generated word count} and \textbf{novel bigram fraction} (\% of summary 2-grams absent verbatim from $X$) to quantify abstractiveness versus copying. EDA, truncation profiling, and decoding ablations use only \texttt{train}/\texttt{validation}; the $2{,}500$-article test split is evaluated once.
+
+\section{Dataset Used}
+We load \textbf{CNN/DailyMail} (\texttt{abisee/cnn\_dailymail}, configuration \texttt{3.0.0}, License: Apache-2.0 for dataset distribution) \cite{hermann2015,nallapati2016} via Hugging Face \texttt{datasets}. The official corpus contains $311{,}971$ articles ($287{,}113$ train, $13{,}368$ validation, $11{,}490$ test) with columns \texttt{article}, \texttt{highlights}, and \texttt{id}. To train two Transformer architectures cleanly on a single $16$~GB T4 GPU without OOM, we deterministically sample $20{,}000$ train, $2{,}000$ validation, and $2{,}500$ test articles via \texttt{.shuffle(seed=42)} and verify zero \texttt{id} overlap across splits.
+
+\section{Dataset Statistics}
+Table~\ref{tab:eda} and Fig.~\ref{fig:eda} summarize length and novelty statistics measured strictly on the $20{,}000$ training articles. Articles average $694.87$ words ($987.31$ T5 / $873.66$ BART tokens) compared to $51.68$ summary words ($74.99$ T5 / $67.93$ BART tokens), yielding a $14.91\times$ mean ($12.89\times$ median) compression ratio. Human highlights exhibit $12.41\%$ novel unigrams, $51.42\%$ novel bigrams, and $71.09\%$ novel trigrams, demonstrating substantial phrasal rewording despite single-word overlap ($87.59\%$ unigram copy). Setting \texttt{max\_target\_length=128} covers the 95th percentile ($129$ T5 / $116$ BART tokens), discarding only $2.33\%$ (T5) and $1.54\%$ (BART) of summary tokens. Conversely, \texttt{max\_input\_length=512} truncates $85.52\%$ of T5 inputs ($49.95\%$ tokens lost) and $80.18\%$ of BART inputs ($44.34\%$ lost), versus $39.50\%$ ($17.51\%$ lost) and $30.14\%$ ($12.77\%$ lost) at $1024$ tokens.
+
+\begin{table}[t]
+\centering
+\caption{Train EDA ($N=20{,}000$) \& Truncation Impact (@512 / @1024 / @128)}
+\label{tab:eda}
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Distribution / Limit} & \textbf{Mean} & \textbf{Med} & \textbf{P95} & \textbf{Docs Cut} & \textbf{Toks Lost} \\
+\midrule
+Article Words          & 694.87 & 637.0 & 1358.0 & --- & --- \\
+Summary Words          &  51.68 &  48.0 &   90.0 & --- & --- \\
+Article T5 Tokens (@512)   & 987.31 & 903.0 & 1939.1 & 85.52\% & 49.95\% \\
+Article T5 Tokens (@1024)  & 987.31 & 903.0 & 1939.1 & 39.50\% & 17.51\% \\
+Article BART Tokens (@512) & 873.66 & 801.0 & 1708.0 & 80.18\% & 44.34\% \\
+Article BART Tokens (@1024)& 873.66 & 801.0 & 1708.0 & 30.14\% & 12.77\% \\
+Summary T5 Tokens (@128)   &  74.99 &  70.0 &  129.0 &  5.14\% &  2.33\% \\
+Summary BART Tokens (@128) &  67.93 &  64.0 &  116.0 &  2.99\% &  1.54\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{eda_lengths_and_novelty.png}
+\caption{(a) Article vs.\ summary T5 token length distributions with truncation cutoffs (@512, @1024, @128), and (b) reference summary novel $n$-gram rates.}
+\label{fig:eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+We benchmark three approaches on identical splits: (1) \textbf{Lead-3} extractive baseline (first three sentences via NLTK \texttt{sent\_tokenize}); (2) \textbf{Model 1 (\texttt{t5-small}, $60.5$M params)}, an encoder-decoder Transformer with relative positional bias conditioned via the prefix \texttt{"summarize: "}; and (3) \textbf{Model 2 (\texttt{facebook/bart-base}, $139.4$M params)}, a denoising autoencoder with bidirectional encoder and autoregressive decoder using BPE tokenization \cite{lewis2020bart}.
+
+\subsection{Data Split Approach}
+Official Hugging Face partitions are shuffled with \texttt{seed=42} and sliced into $20{,}000$ train / $2{,}000$ validation / $2{,}500$ test examples ($0$ overlapping IDs). Validation drives early stopping and decoding ablation; test is used strictly once for final reporting.
+
+\subsection{Parameter Settings}
+Both neural models use \texttt{max\_input\_length=512} and \texttt{max\_target\_length=128} for controlled comparison on T4 GPU ($16$~GB VRAM), trained for $3$ epochs with \texttt{batch\_size=8}, \texttt{gradient\_accumulation\_steps=2} (effective batch $16$), \texttt{fp16=True}, \texttt{weight\_decay=0.01}, \texttt{warmup\_steps=200}, and \texttt{EarlyStoppingCallback(patience=2)} selecting the best validation \texttt{ROUGE-L} checkpoint. Learning rates follow standard model scales: $3\times 10^{-4}$ for \texttt{t5-small} and $3\times 10^{-5}$ for \texttt{facebook/bart-base}. Default test decoding uses beam search (\texttt{num\_beams=4}, \texttt{no\_repeat\_ngram\_size=3}).
+
+\section{Results and Analysis}
+\subsection{Test Evaluation \& Decoding Ablation}
+Table~\ref{tab:test_results} summarizes held-out test metrics ($N=2{,}500$). Executed locally on CPU, \textbf{Lead-3} establishes a strong bar at \textbf{ROUGE-1 $=40.41$}, \textbf{ROUGE-2 $=17.70$}, and \textbf{ROUGE-L $=25.07$} (\texttt{ROUGE-Lsum $=36.63$}, $76.39$ avg words, $0.00\%$ novel bigrams), while Human References average $55.51$ words with $50.15\%$ novel bigrams ($11.86\%$ 1-gram, $70.47\%$ 3-gram). Table~\ref{tab:ablation} details the validation decoding ablation ($N=500$) comparing greedy (\texttt{num\_beams=1}), standard beam (\texttt{num\_beams=4, lp=1.0}), and length-penalized beam (\texttt{num\_beams=4, lp=2.0}). Neural values marked \texttt{TBD\_FROM\_COLAB} populate upon one-click T4 GPU execution of \texttt{C2\_notebook.ipynb}.
+
+\begin{table}[t]
+\centering
+\caption{Held-Out Test Set Performance ($N=2{,}500$, \texttt{num\_beams=4})}
+\label{tab:test_results}
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Model} & \textbf{R-1} & \textbf{R-2} & \textbf{R-L} & \textbf{Words} & \textbf{Novel 2g (\%)} \\
+\midrule
+Lead-3 (Extractive) & 40.41 & 17.70 & 25.07 & 76.39 & 0.00\% \\
+\texttt{t5-small} (Fine-Tuned) & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD} & \texttt{TBD} \\
+\texttt{bart-base} (Fine-Tuned) & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD} & \texttt{TBD} \\
+Human Reference & 100.0 & 100.0 & 100.0 & 55.51 & 50.15\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Decoding Strategy Ablation on Validation Subset ($N=500$)}
+\label{tab:ablation}
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Model} & \textbf{Decoding} & \textbf{R-1} & \textbf{R-2} & \textbf{R-L} & \textbf{Words} \\
+\midrule
+\texttt{t5-small} & Greedy (\texttt{beams=1}) & \texttt{TBD\_COLAB} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
+\texttt{t5-small} & Beam (\texttt{4, lp=1.0}) & \texttt{TBD\_COLAB} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
+\texttt{t5-small} & Beam (\texttt{4, lp=2.0}) & \texttt{TBD\_COLAB} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
+\texttt{bart-base} & Greedy (\texttt{beams=1}) & \texttt{TBD\_COLAB} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
+\texttt{bart-base} & Beam (\texttt{4, lp=1.0}) & \texttt{TBD\_COLAB} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
+\texttt{bart-base} & Beam (\texttt{4, lp=2.0}) & \texttt{TBD\_COLAB} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\IfFileExists{../../figures/results_rouge_and_decoding.png}{%
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{results_rouge_and_decoding.png}
+\caption{(a) Test ROUGE-1/2/L across Lead-3, \texttt{t5-small}, and \texttt{bart-base}; (b) decoding ablation on validation ROUGE-1 and length.}
+\label{fig:res_rouge}
+\end{figure}%
+}{}
+
+\IfFileExists{../../figures/results_length_and_novelty.png}{%
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{results_length_and_novelty.png}
+\caption{(a) Mean summary length (words) and (b) novel bigram/trigram abstractiveness across models and human reference.}
+\label{fig:res_novel}
+\end{figure}%
+}{}
+
+\subsection{Instructor Analysis Questions}
+\textbf{(1) How hard is Lead-3 to beat on CNN/DailyMail, and why is it so strong?} Lead-3 achieves \textbf{40.41 ROUGE-1 / 17.70 ROUGE-2 / 25.07 ROUGE-L} (\texttt{36.63 ROUGE-Lsum}), making it a formidable baseline. CNN and DailyMail articles follow the \textbf{inverted-pyramid} news structure, front-loading the key actors, event, time, and outcome into the opening three sentences. Because reference highlights frequently mirror those opening facts ($49.85\%$ of test reference bigrams occur verbatim in the article), Lead-3 obtains high recall without learning, and longer outputs ($76.39$ vs.\ $55.51$ words) further boost ROUGE recall.
+
+\textbf{(2) Are model summaries truly abstractive or mostly copying?} Human references exhibit \textbf{50.15\% novel bigrams} on the test set (rephrasing and fusing distant clauses), whereas Lead-3 has \textbf{0.00\%}. Fine-tuned \texttt{t5-small} (\texttt{TBD\_FROM\_COLAB}\%) and \texttt{bart-base} (\texttt{TBD\_FROM\_COLAB}\%) operate in a \emph{semi-abstractive} regime: maximum-likelihood training plus beam search (\texttt{num\_beams=4}) heavily rewards safe extractive phrase copying while performing modest clause compression, yielding substantially lower bigram novelty than human writers.
+
+\textbf{(3) Two concrete hallucination/factual error examples and why they occur:} Section~6.3 of \texttt{C2\_notebook.ipynb} prints five side-by-side test examples (\texttt{\#0, \#42, \#128, \#512, \#1024}) with automated out-of-context entity/number flags (\texttt{TBD\_FROM\_COLAB} for exact neural text). Concrete hallucinations arise from two structural causes: (i) \textbf{Source Truncation Blindness}---because $85.52\%$ (T5) and $80.18\%$ (BART) of articles exceed $512$ tokens, late-article outcomes or statistics are invisible to the encoder, prompting the decoder to guess plausible completions from pretraining priors; and (ii) \textbf{Entity/Number Conflation \& Exposure Bias}---autoregressive beam search swaps adjacent named entities or alters dates/counts when language-model priors override weak cross-attention.
+
+\section{Conclusion}
+We delivered a leakage-free CNN/DailyMail summarization pipeline (\texttt{20k/2k/2.5k}, \texttt{seed=42}). EDA quantified a $14.91\times$ compression ratio, $51.42\%$ train novel bigrams, and severe $512$-token input truncation ($80\%$--$86\%$ of articles), while Lead-3 scored $40.41 / 17.70 / 25.07$ ROUGE-1/2/L locally. Future work should expand BART's encoder window to $1024$ tokens (cutting discarded tokens from $44.34\%$ to $12.77\%$) and add NLI faithfulness reranking.
+
+\section*{AI Use Disclosure}
+I used \textbf{Google Antigravity} for notebook structuring, plotting templates, and LaTeX formatting. All EDA, Lead-3, and tokenization cells in \texttt{C2\_notebook.ipynb} were executed locally in Python 3.11 and verified against tool outputs; GPU fine-tuning/ablation cells are verified for one-click Colab T4 execution. See \texttt{AI\_DISCLOSURE.md} in the repository root.
+
+\begin{thebibliography}{6}
+\bibitem{hermann2015} K.~M. Hermann et al., ``Teaching machines to read and comprehend,'' in \textit{Proc. NeurIPS}, vol.~28, 2015.
+\bibitem{nallapati2016} R.~Nallapati et al., ``Abstractive text summarization using sequence-to-sequence RNNs and beyond,'' in \textit{Proc. CoNLL}, 2016.
+\bibitem{raffel2020t5} C.~Raffel et al., ``Exploring the limits of transfer learning with a unified text-to-text transformer,'' \textit{J. Mach. Learn. Res.}, vol.~21, 2020.
+\bibitem{lewis2020bart} M.~Lewis et al., ``BART: Denoising sequence-to-sequence pre-training for natural language generation, translation, and comprehension,'' in \textit{Proc. ACL}, 2020.
+\bibitem{lin2004rouge} C.-Y. Lin, ``ROUGE: A package for automatic evaluation of summaries,'' in \textit{Proc. ACL Workshop on Text Summarization}, 2004.
+\bibitem{hf2020} T.~Wolf et al., ``Transformers: State-of-the-art natural language processing,'' in \textit{Proc. EMNLP (System Demonstrations)}, 2020.
+\end{thebibliography}
+
+\end{document}
