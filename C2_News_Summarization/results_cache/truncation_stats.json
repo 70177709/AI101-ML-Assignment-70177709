@@ -1,0 +1,56 @@
+[
+  {
+    "Tokenizer \/ Limit":"T5-small Article @ 512",
+    "Limit (tokens)":512,
+    "Mean Tokens":987.31,
+    "Median Tokens":903.0,
+    "P95 Tokens":1939.05,
+    "Docs Truncated (%)":85.52,
+    "Total Tokens Discarded (%)":49.95
+  },
+  {
+    "Tokenizer \/ Limit":"T5-small Article @ 1024",
+    "Limit (tokens)":1024,
+    "Mean Tokens":987.31,
+    "Median Tokens":903.0,
+    "P95 Tokens":1939.05,
+    "Docs Truncated (%)":39.5,
+    "Total Tokens Discarded (%)":17.51
+  },
+  {
+    "Tokenizer \/ Limit":"T5-small Summary @ 128",
+    "Limit (tokens)":128,
+    "Mean Tokens":74.99,
+    "Median Tokens":70.0,
+    "P95 Tokens":129.0,
+    "Docs Truncated (%)":5.14,
+    "Total Tokens Discarded (%)":2.33
+  },
+  {
+    "Tokenizer \/ Limit":"BART-base Article @ 512",
+    "Limit (tokens)":512,
+    "Mean Tokens":873.66,
+    "Median Tokens":801.0,
+    "P95 Tokens":1708.0,
+    "Docs Truncated (%)":80.18,
+    "Total Tokens Discarded (%)":44.34
+  },
+  {
+    "Tokenizer \/ Limit":"BART-base Article @ 1024",
+    "Limit (tokens)":1024,
+    "Mean Tokens":873.66,
+    "Median Tokens":801.0,
+    "P95 Tokens":1708.0,
+    "Docs Truncated (%)":30.14,
+    "Total Tokens Discarded (%)":12.77
+  },
+  {
+    "Tokenizer \/ Limit":"BART-base Summary @ 128",
+    "Limit (tokens)":128,
+    "Mean Tokens":67.93,
+    "Median Tokens":64.0,
+    "P95 Tokens":116.0,
+    "Docs Truncated (%)":2.99,
+    "Total Tokens Discarded (%)":1.54
+  }
+]

@@ -1,0 +1,24 @@
+{
+  "lead3": {
+    "Model": "Lead-3 (Extractive)",
+    "ROUGE-1": 40.41481478803267,
+    "ROUGE-2": 17.697537785680378,
+    "ROUGE-L": 25.07390310708244,
+    "ROUGE-Lsum": 36.63043170104686,
+    "Avg Words": 76.3888,
+    "Novel 1-gram (%)": 0.0,
+    "Novel 2-gram (%)": 0.0,
+    "Novel 3-gram (%)": 0.0
+  },
+  "reference": {
+    "Model": "Human Reference",
+    "ROUGE-1": 100.0,
+    "ROUGE-2": 100.0,
+    "ROUGE-L": 100.0,
+    "ROUGE-Lsum": 100.0,
+    "Avg Words": 55.51,
+    "Novel 1-gram (%)": 11.863795300399,
+    "Novel 2-gram (%)": 50.15284844836616,
+    "Novel 3-gram (%)": 70.47034103745156
+  }
+}
