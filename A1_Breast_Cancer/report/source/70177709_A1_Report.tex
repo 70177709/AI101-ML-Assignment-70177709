@@ -1,0 +1,148 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+\graphicspath{{../../figures/}}
+\hypersetup{colorlinks=true, linkcolor=blue!60!black, urlcolor=blue!60!black, citecolor=blue!60!black}
+
+\setlength{\textfloatsep}{6pt plus 1pt minus 2pt}
+\setlength{\floatsep}{5pt plus 1pt minus 2pt}
+\setlength{\intextsep}{5pt plus 1pt minus 2pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{2pt}
+
+\begin{document}
+
+\title{Task A1: Breast Cancer Diagnosis from Cell-Nucleus Measurements}
+
+\author{
+\IEEEauthorblockN{Ahmad Umar Waseem (Roll No. 70177709, Section A)}
+\IEEEauthorblockA{Department of Intelligent Systems, The University of Lahore --- AI-101 (Fall 2026)\\
+Instructor: Dr. Muhammad Awais, AI Architect \quad|\quad \href{https://github.com/70177709/AI101-ML-Assignment-70177709}{github.com/70177709/AI101-ML-Assignment-70177709}}
+}
+
+\maketitle
+
+\begin{abstract}
+We evaluate four leakage-free supervised classifiers---Logistic Regression (baseline), RBF Support Vector Machine (SVM), Random Forest, and Multi-Layer Perceptron (\texttt{MLPClassifier})---for breast mass malignancy screening on the Breast Cancer Wisconsin (Diagnostic) dataset ($N=569$, $d=30$, Malignant $=1$). Using a stratified 80/20 split, \texttt{StandardScaler} inside \texttt{sklearn.pipeline.Pipeline}, and 5-fold stratified cross-validation (\texttt{random\_state=42}), tuned RBF SVM ($C=100,\gamma=0.001$) leads CV ROC-AUC ($0.9960 \pm 0.0048$), while tuned \texttt{MLPClassifier} achieves the highest CV F1 ($0.9732 \pm 0.0246$) and test accuracy ($98.25\%$, F1 $0.9756$, ROC-AUC $0.9960$). Calibrating the RBF SVM probability threshold via out-of-fold CV from $\tau=0.50$ to $\tau=0.35$ raises test malignant recall from $0.9286$ to $0.9762$ (reducing false negatives from $3$ to $1$) with a $4.65$ percentage-point precision drop ($1.0000 \rightarrow 0.9535$). Dropping $10$ collinear features ($|r|>0.90$) preserves linear/SVM discrimination and improves SVM test F1 ($0.9630 \rightarrow 0.9756$).
+\end{abstract}
+
+\section{Introduction}
+Fine-needle aspirate (FNA) cytology enables rapid, minimally invasive differentiation between benign and malignant breast masses using quantitative nuclear morphology. In clinical screening, error costs are strongly asymmetric: a false negative (missed malignancy) delays oncology intervention, whereas a false positive triggers confirmatory biopsy. Consequently, maximizing malignant sensitivity (recall) and probability ranking (ROC-AUC) under strict zero-leakage validation is paramount. This study compares linear, kernel, tree-ensemble, and neural classifiers under unified pipeline scaling, quantifies redundancy among correlated geometric measurements, and performs decision-threshold calibration to guarantee malignant recall $\ge 0.95$.
+
+\section{Problem Statement}
+Given a real-valued morphological feature vector $\mathbf{x}_i \in \mathbb{R}^{30}$ from a digitized FNA image, the task is supervised binary classification predicting $y_i \in \{0, 1\}$, where \textbf{Malignant is explicitly mapped to positive class $1$} and \textbf{Benign to $0$}. (Note: \texttt{scikit-learn}'s built-in loader encodes $0=\text{malignant}, 1=\text{benign}$, so we invert labels immediately upon loading.) Performance is evaluated via 5-fold stratified CV (ROC-AUC, F1) and held-out test Accuracy, Precision, Recall, F1 (malignant $=1$), and ROC-AUC, subject to the screening constraint of calibrating the top model to achieve \textbf{malignant recall $\ge 0.95$}.
+
+\section{Dataset Used}
+We use the \textbf{Breast Cancer Wisconsin (Diagnostic)} dataset (Wolberg, Mangasarian, \& Street, 1995; UCI ID 17, DOI: \href{https://doi.org/10.24432/C5DW2B}{10.24432/C5DW2B}, CC BY 4.0) via \texttt{sklearn.datasets.load\_breast\_cancer(as\_frame=True)}. It contains $N=569$ instances with $30$ real-valued features and $0$ missing values. Ten nuclear descriptors (\texttt{radius}, \texttt{texture}, \texttt{perimeter}, \texttt{area}, \texttt{smoothness}, \texttt{compactness}, \texttt{concavity}, \texttt{concave points}, \texttt{symmetry}, \texttt{fractal dimension}) are summarized by \texttt{mean}, \texttt{error} (SE), and \texttt{worst} (mean of the three largest nuclei).
+
+\section{Dataset Statistics}
+The remapped target comprises $212$ Malignant ($37.26\%$) and $357$ Benign ($62.74\%$) cases (Fig.~\ref{fig:eda}(a)). Feature scales span three orders of magnitude---e.g., \texttt{mean area} ($654.89 \pm 351.91$, max $2501.0$) and \texttt{worst area} ($880.58 \pm 569.36$, max $4254.0$) versus \texttt{mean smoothness} ($0.0964 \pm 0.0141$)---necessitating standardization for margin and neural models. Pearson correlation analysis (Fig.~\ref{fig:eda}(b)) reveals $21$ feature pairs with $|r| > 0.90$, concentrated in geometric size triples (\texttt{radius}--\texttt{perimeter}--\texttt{area} across \texttt{mean}, \texttt{error}, and \texttt{worst}; e.g., \texttt{mean radius} vs.\ \texttt{mean perimeter} $r=0.9979$, \texttt{worst radius} vs.\ \texttt{worst perimeter} $r=0.9937$) and concavity descriptors (\texttt{mean concavity} vs.\ \texttt{mean concave points} $r=0.9214$). Stratified 80/20 splitting (\texttt{random\_state=42}) yields $455$ training samples ($170$ Malignant [$37.36\%$], $285$ Benign) and $114$ test samples ($42$ Malignant [$36.84\%$], $72$ Benign).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{eda_class_and_corr.png}
+\caption{(a) Remapped class distribution ($N=569$, Malignant $=1$). (b) $30\times 30$ Pearson correlation matrix highlighting collinear blocks (\texttt{mean}, \texttt{se}, \texttt{worst}).}
+\label{fig:eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting \& Leakage-Free Pipeline}
+We evaluate four model families: (1) \textbf{Logistic Regression} (baseline), (2) \textbf{RBF SVM} (\texttt{probability=True}), (3) \textbf{Random Forest}, and (4) \textbf{MLPClassifier}. Every estimator is wrapped in \texttt{Pipeline([('scaler', StandardScaler()), ('clf', estimator)])}. Consequently, feature standardization is fitted \emph{strictly} on each training fold (for example, \texttt{mean radius} mean $=14.1661$ on \texttt{X\_train} vs.\ $14.1273$ on full $X$), preventing any distributional leakage from validation folds or \texttt{X\_test}.
+
+\subsection{Data Split \& Parameter Settings}
+All tuning uses 5-fold \texttt{StratifiedKFold(n\_splits=5, shuffle=True, random\_state=42)} on \texttt{X\_train} ($n=455$) optimizing \texttt{roc\_auc}:
+\begin{itemize}
+    \item \textbf{Logistic Regression (Baseline):} $C=1.0$, $L_2$ penalty, \texttt{lbfgs}, \texttt{max\_iter=5000}.
+    \item \textbf{RBF SVM:} Grid $C \in \{0.1,1,5,10,50,100\}$, $\gamma \in \{\text{scale}, 0.001, 0.01, 0.05, 0.1\}$; best: \textbf{$C=100, \gamma=0.001$}.
+    \item \textbf{Random Forest:} Grid \texttt{n\_estimators} $\in \{100,200,300\}$, \texttt{max\_depth} $\in \{\text{None},5,10,15\}$, \texttt{min\_samples\_split} $\in \{2,5\}$; best: \textbf{\texttt{n\_estimators=100, max\_depth=10, min\_samples\_split=2}}.
+    \item \textbf{MLPClassifier:} Grid \texttt{hidden\_layer\_sizes} $\in \{(64,),(64,32),(100,)\}$, $\alpha \in \{0.001,0.01,0.1,1.0\}$, \texttt{max\_iter=1500}; best: \textbf{\texttt{(100,), alpha=1.0}}.
+\end{itemize}
+
+\section{Results and Analysis}
+\subsection{Model Comparison, Collinearity Ablation \& Threshold Study}
+Table~\ref{tab:results} summarizes 5-fold CV and held-out test metrics ($\tau=0.50$). Tuned \textbf{RBF SVM} attains the highest CV ROC-AUC ($0.9960 \pm 0.0048$), whereas tuned \textbf{MLPClassifier} achieves the highest CV F1 ($0.9732 \pm 0.0246$), test accuracy ($0.9825$), test F1 ($0.9756$), and test ROC-AUC ($0.9960$). On the test set at $\tau=0.50$, Logistic Regression, RBF SVM, and Random Forest each record $3$ false negatives (Recall $=0.9286 < 0.95$).
+
+\begin{table}[t]
+\centering
+\caption{5-Fold Stratified CV and Held-Out Test Results ($\tau=0.50$, Malignant $=1$)}
+\label{tab:results}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Model} & \textbf{CV AUC} & \textbf{CV F1} & \textbf{Acc} & \textbf{Prec} & \textbf{Rec} & \textbf{F1 / AUC} \\
+\midrule
+LogReg (Base) & $.9958{\pm}.005$ & $.9640{\pm}.023$ & .9649 & .9750 & .9286 & .9512 / .9960 \\
+SVM (RBF)     & \textbf{.9960}${\pm}$.005 & $.9640{\pm}.018$ & .9737 & 1.0000 & .9286 & .9630 / .9957 \\
+Rand.\ Forest & $.9890{\pm}.008$ & $.9519{\pm}.023$ & .9737 & 1.0000 & .9286 & .9630 / .9929 \\
+MLPClassifier & $.9958{\pm}.005$ & \textbf{.9732}${\pm}$.025 & \textbf{.9825} & \textbf{1.0000} & \textbf{.9524} & \textbf{.9756 / .9960} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Threshold Calibration ($\text{Recall}\ge 0.95$):} Using 5-fold out-of-fold (OOF) probabilities on \texttt{X\_train} for the top CV ROC-AUC model (RBF SVM), lowering $\tau$ from $0.50$ to $\tau=0.45$ first reaches test recall $0.9524$ (FN $3\rightarrow 2$, precision drop $2.44$ pp to $0.9756$). Selecting $\tau=0.35$ (highest threshold with OOF recall $\ge 0.975$, OOF recall $0.9765$, OOF prec $0.9595$) improves test malignant recall to \textbf{$0.9762$} ($+4.76$ pp, FN $3\rightarrow 1$) with a \textbf{$4.65$ percentage-point precision drop} ($1.0000 \rightarrow 0.9535$, FP $0\rightarrow 2$, F1 $0.9630 \rightarrow 0.9647$). Note that \texttt{MLPClassifier} already achieves $0.9524$ recall at $\tau=0.50$ and reaches $0.9762$ recall ($99.12\%$ accuracy, $1.0000$ precision) at $\tau=0.35$. Fig.~\ref{fig:roc} displays the RBF SVM confusion matrices and ROC curves.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{results_confusion_roc.png}
+\caption{RBF SVM confusion matrices at (a) default $\tau=0.50$ ($\text{Rec}=0.9286$) and (b) calibrated $\tau=0.35$ ($\text{Rec}=0.9762$), plus (c) zoomed test ROC curves.}
+\label{fig:roc}
+\end{figure}
+
+\textbf{Collinearity Ablation ($|r|>0.90$):} Filtering Pearson $|r|>0.90$ strictly on \texttt{X\_train} removes $10$ features (\texttt{mean perimeter}, \texttt{mean area}, \texttt{mean concave points}, \texttt{perimeter error}, \texttt{area error}, \texttt{worst radius}, \texttt{worst texture}, \texttt{worst perimeter}, \texttt{worst area}, \texttt{worst concave points}), leaving $20$. Table~\ref{tab:ablation} shows that linear/kernel F1 actually \emph{improves} after pruning collinearity, whereas Random Forest degrades at $\tau=0.50$.
+
+\begin{table}[t]
+\centering
+\caption{Collinearity Ablation: 30 Features vs.\ 20 Non-Collinear Features}
+\label{tab:ablation}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model} & \textbf{CV AUC (30$\rightarrow$20)} & \textbf{Test Acc} & \textbf{Test F1} & \textbf{Test AUC} \\
+\midrule
+LogReg (Base) & .9958 $\rightarrow$ .9930 & .9649 $\rightarrow$ .9737 & .9512 $\rightarrow$ .9630 & .9960 $\rightarrow$ .9944 \\
+SVM (RBF)     & .9960 $\rightarrow$ .9937 & .9737 $\rightarrow$ .9825 & .9630 $\rightarrow$ .9756 & .9957 $\rightarrow$ .9940 \\
+Rand.\ Forest & .9890 $\rightarrow$ .9902 & .9737 $\rightarrow$ .9386 & .9630 $\rightarrow$ .9136 & .9929 $\rightarrow$ .9939 \\
+MLPClassifier & .9958 $\rightarrow$ .9941 & .9825 $\rightarrow$ .9737 & .9756 $\rightarrow$ .9630 & .9960 $\rightarrow$ .9954 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{feature_importance.png}
+\caption{Top 12 discriminative features from (a) standardized Logistic Regression coefficients and (b) Random Forest Gini importances.}
+\label{fig:fi}
+\end{figure}
+
+\subsection{Instructor Analysis Questions}
+\textbf{1) Best model and why accuracy alone is misleading:} Tuned \textbf{MLPClassifier} is best overall at $\tau=0.50$ (test Acc $98.25\%$, F1 $0.9756$, AUC $0.9960$, Recall $0.9524$), while tuned \textbf{RBF SVM} leads 5-fold CV ROC-AUC ($0.9960$) and reaches $0.9762$ recall after calibration ($\tau=0.35$). Accuracy alone is misleading because (i) the $62.74\%/37.26\%$ class imbalance lets a trivial majority baseline score $62.74\%$ with $0.00$ malignant recall, and (ii) accuracy weights FNs and FPs equally: RBF SVM has identical $97.37\%$ test accuracy at $\tau=0.50$ ($3$ FNs, $0$ FPs) and $\tau=0.35$ ($1$ FN, $2$ FPs), yet clinical safety improves substantially at $\tau=0.35$.
+
+\textbf{2) Effect of lowering the threshold on FNs and FPs:} Lowering $\tau$ classifies borderline cases as malignant more aggressively, which \textbf{decreases False Negatives} (raising Recall) while \textbf{increasing False Positives} (lowering Precision). Lowering RBF SVM $\tau$ from $0.50$ to $0.35$ cuts FNs from $3$ to $1$ ($+4.76$ pp recall) at the cost of $2$ FPs ($-4.65$ pp precision).
+
+\textbf{3) Most important features and collinearity impact:} As shown in Fig.~\ref{fig:fi}, Random Forest relies on nuclear size and concavity extremes (\texttt{worst area} $0.1514$, \texttt{worst concave points} $0.1265$, \texttt{worst radius} $0.0935$, \texttt{worst perimeter} $0.0836$, \texttt{mean concave points} $0.0811$), while Logistic Regression weights \texttt{worst texture} ($+1.4341$), \texttt{radius error} ($+1.2333$), \texttt{worst symmetry} ($+1.0613$), \texttt{mean concave points} ($+0.9528$), and \texttt{worst concavity} ($+0.9114$). Dropping $|r|>0.90$ features slightly \emph{improves} Logistic Regression and RBF SVM test F1 ($+1.18$ and $+1.26$ pp) by removing redundant weight splitting, while Random Forest test F1 drops ($0.9630 \rightarrow 0.9136$, AUC $0.9929 \rightarrow 0.9939$) because removing dominant \texttt{worst} geometric splitters shifts default-threshold calibration.
+
+\section{Conclusion}
+A leakage-free pipeline achieved $\ge 0.9929$ test ROC-AUC across all four classifiers, with \texttt{MLPClassifier} leading test F1 ($0.9756$) and RBF SVM leading CV ROC-AUC ($0.9960$). Calibrating RBF SVM to $\tau=0.35$ achieved $0.9762$ malignant recall ($1$ FN) for a modest $4.65$ pp precision trade-off. Because $N=114$ test samples ($42$ malignant) yields $2.38\%$ recall granularity per sample, future work should validate calibrated thresholds on larger multi-center cohorts using nested CV.
+
+\section*{AI Use Disclosure}
+I used \textbf{Google Antigravity} for repository scaffolding, boilerplate pipeline/plotting code generation, debugging, and LaTeX formatting. All code in \texttt{A1\_notebook.ipynb} was executed top-to-bottom and every metric, figure, and analytical answer was verified against \texttt{scikit-learn} outputs and course specifications. See \texttt{AI\_DISCLOSURE.md} in the repository root.
+
+\begin{thebibliography}{4}
+\bibitem{uci} W.~H.~Wolberg, O.~L.~Mangasarian, and W.~N.~Street, ``Breast Cancer Wisconsin (Diagnostic),'' UCI Machine Learning Repository, 1995, doi: 10.24432/C5DW2B.
+\bibitem{street} W.~N.~Street, W.~H.~Wolberg, and O.~L.~Mangasarian, ``Nuclear feature extraction for breast tumor diagnosis,'' \textit{Proc. SPIE}, vol. 1905, pp. 861--870, 1993.
+\bibitem{sklearn} F.~Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011.
+\bibitem{course} M.~Awais, ``Introduction to Artificial Intelligence (AI-101) --- ML Assignment Specification,'' The University of Lahore, Fall 2026.
+\end{thebibliography}
+
+\end{document}
