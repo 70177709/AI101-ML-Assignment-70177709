@@ -1,0 +1,170 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+\graphicspath{{../../figures/}}
+\hypersetup{colorlinks=true, linkcolor=blue!60!black, urlcolor=blue!60!black, citecolor=blue!60!black}
+
+\setlength{\textfloatsep}{5pt plus 1pt minus 2pt}
+\setlength{\floatsep}{4pt plus 1pt minus 2pt}
+\setlength{\intextsep}{4pt plus 1pt minus 2pt}
+\setlength{\abovecaptionskip}{2.5pt}
+\setlength{\belowcaptionskip}{1.5pt}
+
+\begin{document}
+
+\title{Task B3: Predicting Star Ratings of E-Commerce Clothing Reviews}
+
+\author{
+\IEEEauthorblockN{Ahmad Umar Waseem (Roll No. 70177709, Section A)}
+\IEEEauthorblockA{Department of Intelligent Systems, The University of Lahore --- AI-101 (Fall 2026)\\
+Instructor: Dr. Muhammad Awais, AI Architect \quad|\quad \href{https://github.com/70177709/AI101-ML-Assignment-70177709}{https://github.com/70177709/AI101-ML-Assignment-70177709}}
+}
+
+\maketitle
+
+\begin{abstract}
+We predict integer star ratings ($1$--$5$) on the Kaggle Women's E-Commerce Clothing Reviews dataset ($23{,}486$ raw; $N=22{,}641$ after dropping $845$ empty \texttt{Review Text} rows) using a zero-leakage stratified $70/15/15$ pipeline that excludes \texttt{Recommended IND} ($r=0.7923$ simultaneous-submission leakage). Combining training-fitted uni/bi-gram TF-IDF ($12{,}000$ terms) with $4$ standardized numeric and $32$ one-hot categorical features, we benchmark Multinomial Logistic Regression, \texttt{LinearSVC}, and \texttt{LGBMClassifier} with \texttt{class\_weight=None} vs.\ \texttt{'balanced'}. Balanced weighting improves Test Macro-F1 by $+0.0305$ to $+0.0433$ across all families; validation-selected \texttt{LinearSVC} (\texttt{C=0.1}, \texttt{balanced}) achieves Test Accuracy $0.6529$, Macro-F1 $0.4791$, Weighted-F1 $0.6442$, and Ordinal MAE $0.4366$ (balanced \texttt{LogisticRegression} reaches $0.4846$ Test Macro-F1). Pool B ablation shows text drives prediction (\textbf{Text-only} Macro-F1 $0.4817$ vs.\ \textbf{Structured-only} $0.2088$), while $3$-class re-framing (\texttt{Neg 1--2}, \texttt{Neu 3}, \texttt{Pos 4--5}) boosts Accuracy to \textbf{$0.8404$} and Macro-F1 to \textbf{$0.6514$}.
+\end{abstract}
+
+\section{Introduction}
+E-commerce clothing reviews pair free-form customer narratives with garment and demographic metadata. Predicting exact $1$--$5$ star ratings is challenging due to extreme skew ($55.39\%$ are $5$-star vs.\ $3.63\%$ $1$-star), subjective boundary overlap between adjacent scores (especially $4$ vs.\ $5$), and target-leakage traps. We build a strict zero-leakage pipeline (\texttt{random\_state=42}), conduct a class-weighting study across three classifier families, run the mandatory Pool B modality ablation, and test a $3$-class business re-framing.
+
+\section{Problem Statement}
+Given mixed-modality input $\mathbf{x}_i = (\mathbf{x}_i^{\text{text}}, \mathbf{x}_i^{\text{num}}, \mathbf{x}_i^{\text{cat}})$, we predict $y_i \in \{1, 2, 3, 4, 5\}$ (primary $5$-class ordinal task) and $y_i^{(3)} \in \{\text{Negative } (1\text{--}2), \text{Neutral } (3), \text{Positive } (4\text{--}5)\}$ (re-framed task). Because class skew is severe, the primary metric is \textbf{Macro-F1}, reported alongside \textbf{Accuracy}, \textbf{Weighted-F1}, \textbf{Per-Class Recall}, and \textbf{Ordinal MAE} $= \frac{1}{n}\sum_{i=1}^n |\hat{y}_i - y_i|$.
+
+\textbf{Strict Target Leakage Exclusion:} We \textbf{exclude \texttt{Recommended IND}} (and arbitrary SKU \texttt{Clothing ID}) from all inputs. Customers submit \texttt{Recommended IND} \emph{simultaneously} with the star rating ($r=0.7923$ with \texttt{Rating}); using it leaks the target and is unavailable prior to rating submission.
+
+\section{Dataset Used}
+We use Kaggle's \textbf{Women's E-Commerce Clothing Reviews} (\texttt{nicapotato/womens-ecommerce-clothing-reviews}, License: CC0-1.0) \cite{kaggle_reviews}. Raw data contain $23{,}486$ rows $\times 10$ columns (with \texttt{index\_col=0}). Dropping $845$ rows with missing/empty \texttt{Review Text} leaves \textbf{$N=22{,}641$} reviews. Missing \texttt{Title} values ($2{,}966$) are filled with \texttt{""} and merged with \texttt{Review Text}; $13$ missing category entries are imputed inside the pipeline.
+
+\section{Dataset Statistics}
+Cleaned class counts are strongly skewed (Fig.~\ref{fig:eda1}, left): Rating~$1$: $821$ ($3.63\%$), $2$: $1{,}549$ ($6.84\%$), $3$: $2{,}823$ ($12.47\%$), $4$: $4{,}908$ ($21.68\%$), and $5$: $12{,}540$ ($55.39\%$; $15.27\times$ imbalance). Across departments (Fig.~\ref{fig:eda1}, right), \texttt{Tops} ($10{,}048$, $\mu=4.158$) and \texttt{Dresses} ($6{,}145$, $\mu=4.139$) dominate volume, whereas \texttt{Trend} ($118$, $\mu=3.839$) has the highest $1$-star share ($8.47\%$) and lowest $5$-star share ($44.07\%$). Merged review length (Fig.~\ref{fig:eda2}, left) peaks for middling ratings ($3$-star mean $67.61$ words, $4$-star $66.46$) vs.\ $5$-star ($60.61$) and $1$-star ($61.42$). Reviewer \texttt{Age} (Fig.~\ref{fig:eda2}, right) spans $18$--$99$ yrs (mean $43.28 \pm 12.33$, median $41$). Stratified $70/15/15$ splitting (\texttt{random\_state=42}) yields $15{,}848$ train, $3{,}396$ validation, and $3{,}397$ test rows ($3$-class test: $355$ Neg, $424$ Neu, $2{,}618$ Pos).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{eda_rating_and_dept.png}
+\caption{Cleaned $5$-class rating distribution ($N=22{,}641$, left) and normalized rating breakdown by \texttt{Department Name} (right).}
+\label{fig:eda1}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{eda_length_and_age.png}
+\caption{Merged review word count by star rating (left, outliers hidden) and reviewer age distribution (right, $\mu=43.28$, median $=41$ yrs).}
+\label{fig:eda2}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting \& Leakage-Free Split Pipeline}
+After the stratified $70/15/15$ split, all feature engineering runs inside a scikit-learn \texttt{ColumnTransformer} + \texttt{Pipeline} fitted strictly on \texttt{X\_train} ($n=15{,}848$):
+\begin{itemize}
+    \item \textbf{Text (\texttt{merged\_text}):} \texttt{TfidfVectorizer(ngram\_range=(1,2), min\_df=3, max\_features=12000, sublinear\_tf=True)} ($12{,}000$ features).
+    \item \textbf{Numeric:} \texttt{Age}, \texttt{log1p(Positive Feedback Count)}, \texttt{char\_len}, \texttt{word\_len} via median \texttt{SimpleImputer} + \texttt{StandardScaler} ($\max|\bar{x}|=1.65\times 10^{-16}$, $\sigma=1.0$).
+    \item \textbf{Categorical:} \texttt{Division Name}, \texttt{Department Name}, \texttt{Class Name} via constant (\texttt{'Missing'}) imputation + \texttt{OneHotEncoder(handle\_unknown='ignore')} ($32$ features; $12{,}036$ total).
+\end{itemize}
+
+\subsection{Parameter Settings \& Validation Tuning}
+We tune hyperparameters strictly on \texttt{X\_val} ($n=3{,}396$) by Macro-F1, comparing \texttt{class\_weight=None} vs.\ \texttt{'balanced'}:
+\begin{itemize}
+    \item \textbf{Multinomial LogReg:} $C \in \{0.5, 1.0, 2.0, 5.0\}$; best: $C=1.0$ (\texttt{balanced}, Val Macro-F1 $0.4920$) and $C=5.0$ (\texttt{None}, $0.4590$).
+    \item \textbf{Linear SVM (\texttt{LinearSVC}):} $C \in \{0.1, 0.25, 0.5\}$; best overall: \textbf{$C=0.1$ (\texttt{balanced}, Val Macro-F1 $0.4924$, Acc $0.6652$)} vs.\ $C=0.5$ (\texttt{None}, $0.4371$).
+    \item \textbf{LightGBM (\texttt{LGBMClassifier}):} \texttt{n\_estimators=150}, \texttt{num\_leaves=31}, \texttt{colsample\_bytree=0.12}, \texttt{lr} $\in \{0.06, 0.10\}$; best: \texttt{lr=0.06} (\texttt{balanced}, $0.4900$) vs.\ \texttt{lr=0.10} (\texttt{None}, $0.4341$).
+\end{itemize}
+
+\section{Results and Analysis}
+\subsection{5-Class Comparison, Modality Ablation \& 3-Class Framing}
+Table~\ref{tab:test_models} reports once-only test performance ($n=3{,}397$). Across all three model families, \texttt{class\_weight='balanced'} increases Test Macro-F1 by $+0.0305$ to $+0.0433$ by roughly doubling minority $1$- and $2$-star recall (e.g., \texttt{LinearSVC} $R_1: 0.2358 \rightarrow 0.4553$). While \texttt{LogReg} (\texttt{balanced}) edges out \texttt{LinearSVC} in Test Macro-F1 ($0.4846$ vs.\ $0.4791$), validation-selected \textbf{\texttt{LinearSVC} ($C=0.1$, \texttt{balanced})} achieves higher Accuracy ($0.6529$ vs.\ $0.6291$), Weighted-F1 ($0.6442$), and lower Ordinal MAE ($0.4366$ vs.\ $0.4551$).
+
+Table~\ref{tab:ablation} and Fig.~\ref{fig:ablation} summarize the Pool B ablation and $3$-class re-framing on \texttt{LinearSVC} ($C=0.1$, \texttt{balanced}), while Fig.~\ref{fig:cm} compares the $5\times 5$ and $3\times 3$ test confusion matrices.
+
+\begin{table}[t]
+\centering
+\caption{Held-Out Test Performance (5-Class, $n=3{,}397$, Evaluated Once)}
+\label{tab:test_models}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Model (cw, Params)} & \textbf{Acc} & \textbf{M-F1} & \textbf{W-F1} & \textbf{MAE} & \textbf{$R_1$} & \textbf{$R_3$} & \textbf{$R_5$} \\
+\midrule
+LogReg (bal, $C=1.0$) & 0.6291 & \textbf{0.4846} & 0.6409 & 0.4551 & \textbf{0.463} & 0.446 & 0.773 \\
+LightGBM (bal, lr$=0.06$) & 0.6285 & 0.4797 & 0.6352 & 0.4533 & 0.366 & \textbf{0.448} & 0.788 \\
+LinearSVC (bal, $C=0.1$)$^\star$ & \textbf{0.6529} & 0.4791 & \textbf{0.6442} & 0.4366 & 0.455 & 0.422 & 0.876 \\
+LogReg (None, $C=5.0$) & 0.6497 & 0.4541 & 0.6333 & \textbf{0.4336} & 0.276 & 0.382 & 0.887 \\
+LinearSVC (None, $C=0.5$) & \textbf{0.6529} & 0.4388 & 0.6289 & 0.4427 & 0.236 & 0.373 & 0.912 \\
+LightGBM (None, lr$=0.10$) & 0.6503 & 0.4364 & 0.6209 & 0.4489 & 0.203 & 0.377 & \textbf{0.922} \\
+\bottomrule
+\end{tabular}
+\vspace{1pt}
+\\ \tiny{$^\star$Selected as best model by Validation Macro-F1 ($0.4924$). $R_2$ for balanced models: $0.3448$ (LogReg/LGBM), $0.3405$ (SVC); $R_4$: $0.4858$, $0.4573$, $0.3474$.}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Pool B Modality Ablation \& 3-Class Re-Framing (\texttt{LinearSVC}, $C=0.1$, \texttt{balanced})}
+\label{tab:ablation}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Experiment / Feature Set} & \textbf{Dim} & \textbf{Acc} & \textbf{Macro-F1} & \textbf{W-F1} & \textbf{MAE} \\
+\midrule
+5-Class: Structured Only & $36$ & 0.5054 & 0.2088 & 0.4306 & 0.8814 \\
+5-Class: Text Only & $12{,}000$ & \textbf{0.6576} & \textbf{0.4817} & \textbf{0.6486} & \textbf{0.4289} \\
+5-Class: Combined & $12{,}036$ & 0.6529 & 0.4791 & 0.6442 & 0.4366 \\
+\midrule
+3-Class: Derived from 5-Class & $12{,}036$ & 0.8181 & 0.6277 & 0.8232 & 0.2108 \\
+3-Class: Trained Directly & $12{,}036$ & \textbf{0.8404} & \textbf{0.6514} & \textbf{0.8372} & \textbf{0.1813} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{ablation_comparison.png}
+\caption{Pool B modality ablation comparing Test Macro-F1 (left) and Ordinal MAE (right) for \texttt{LinearSVC} ($C=0.1$, \texttt{balanced}).}
+\label{fig:ablation}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{results_confusion_matrices.png}
+\caption{Test confusion matrices for \texttt{LinearSVC} ($C=0.1$, \texttt{balanced}): $5$-class ($5\times 5$, left) vs.\ $3$-class re-framing ($3\times 3$, right).}
+\label{fig:cm}
+\end{figure}
+
+\subsection{Instructor Analysis Questions}
+\textbf{1) Adjacent rating confusion vs.\ label ambiguity:} Of $1{,}179$ test errors ($34.71\%$), \textbf{$945$ ($80.15\%$) are off-by-1 adjacent errors} (Fig.~\ref{fig:cm}, left). The dominant pair is \textbf{$4$ vs.\ $5$ stars} ($488$ errors, $41.39\%$ of all errors: $314$ actual-$4\rightarrow 5$, $174$ actual-$5\rightarrow 4$), followed by $3\leftrightarrow 4$ ($198$, $16.79\%$), $2\leftrightarrow 3$ ($186$, $15.78\%$), and $1\leftrightarrow 2$ ($73$, $6.19\%$). Although bag-of-n-grams misses some hedging clauses, this pattern stems primarily from \textbf{inherent ambiguity in human star labels}---shoppers with identical mild caveats routinely split between $4$ and $5$ stars, compounded by the $55.39\%$ $5$-star prior.
+
+\textbf{2) Do structured features add anything beyond text?} \textbf{No.} Alone, the $36$ structured features achieve only Macro-F1 $0.2088$ and MAE $0.8814$ (Table~\ref{tab:ablation}). Appending them to $12{,}000$ TF-IDF features slightly \emph{reduces} Macro-F1 ($0.4817 \rightarrow 0.4791$) and Accuracy ($0.6576 \rightarrow 0.6529$) and worsens MAE ($0.4289 \rightarrow 0.4366$), offering only minor $1$- and $2$-star recall bumps ($0.4309 \rightarrow 0.4553$; $0.3319 \rightarrow 0.3405$) while diluting L2 regularization.
+
+\textbf{3) Is 3-class framing more useful for business? (With 3 Misclassified Examples):} \textbf{Yes.} Collapsing $\{1,2\}$ (Neg), $\{3\}$ (Neu), and $\{4,5\}$ (Pos) removes noisy intra-positive ($4$ vs.\ $5$) guesses, lifting \texttt{LinearSVC} to \textbf{Accuracy $0.8404$}, \textbf{Macro-F1 $0.6514$}, \textbf{MAE $0.1813$}, Negative recall $0.6085$, and Positive recall $0.9446$ (Fig.~\ref{fig:cm}, right)---far more actionable for defect alerts and return triage. Three test errors illustrate linear TF-IDF limits:
+\begin{enumerate}
+    \item \emph{Actual $4 \rightarrow$ Pred $5$ (Age 37, Blouses):} ``Great for leggings I love the length... fits well... a little bright and the material is not meant for cold days.'' Heavy praise tokens outweigh the mild seasonal caveat.
+    \item \emph{Actual $2 \rightarrow$ Pred $3$ (Age 58, Blouses):} ``Beautifully made shirt however the sizing is way off... such a shame since i really love the shirt.'' Craftsmanship praise partially offsets the sizing complaint, pulling a $2$-star review to $3$.
+    \item \emph{Actual $2 \rightarrow$ Pred $5$ (Age 55, Blouses):} ``Too sheer... great style and beautiful light fabric, but you can see right thru it.'' Unigram/bigram weights reward ``great style'' and ``beautiful'' while missing the disqualifying defect after ``but''.
+\end{enumerate}
+
+\section{Conclusion}
+With \texttt{Recommended IND} excluded and all TF-IDF, scaling, and OHE transforms fitted strictly on \texttt{X\_train}, \texttt{class\_weight='balanced'} lifted Test Macro-F1 across Logistic Regression ($0.4846$), LightGBM ($0.4797$), and validation-selected \texttt{LinearSVC} ($0.4791$, Accuracy $0.6529$, MAE $0.4366$). Review text drives nearly all predictive signal ($0.4817$ Macro-F1 vs.\ $0.2088$ structured-only), $80.15\%$ of errors are off-by-$1$, and $3$-class re-framing reaches $0.8404$ accuracy. Future work should explore ordinal cumulative-link losses and fine-tuned transformer encoders to resolve multi-clause negation and contrast.
+
+\section*{AI Use Disclosure}
+I used \textbf{Google Antigravity} for code scaffolding, pipeline structuring, plotting utilities, and LaTeX formatting on Task B3. All cells in \texttt{B3\_notebook.ipynb} were executed top-to-bottom and every metric, figure, and misclassified review was verified against generated outputs. See \texttt{AI\_DISCLOSURE.md} in the repository root.
+
+\begin{thebibliography}{4}
+\bibitem{kaggle_reviews} nicapotato, ``Women's E-Commerce Clothing Reviews,'' Kaggle Dataset (CC0-1.0), 2018. [Online]. Available: \url{https://www.kaggle.com/datasets/nicapotato/womens-ecommerce-clothing-reviews}
+\bibitem{sklearn} F.~Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011.
+\bibitem{lgbm} G.~Ke et al., ``LightGBM: A highly efficient gradient boosting decision tree,'' in \textit{Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol. 30, 2017.
+\bibitem{course} M.~Awais, ``Introduction to Artificial Intelligence (AI-101) --- ML Assignment Specification,'' The University of Lahore, Fall 2026.
+\end{thebibliography}
+
+\end{document}
