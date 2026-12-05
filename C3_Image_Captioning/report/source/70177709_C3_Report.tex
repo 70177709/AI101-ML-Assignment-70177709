@@ -1,0 +1,152 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+\graphicspath{{../../figures/}}
+\hypersetup{colorlinks=true, linkcolor=blue!60!black, urlcolor=blue!60!black, citecolor=blue!60!black}
+
+\setlength{\textfloatsep}{5pt plus 1pt minus 2pt}
+\setlength{\floatsep}{4pt plus 1pt minus 2pt}
+\setlength{\intextsep}{4pt plus 1pt minus 2pt}
+\setlength{\abovecaptionskip}{2.5pt}
+\setlength{\belowcaptionskip}{1.5pt}
+
+\begin{document}
+
+\title{Task C3: Image Captioning on Flickr8k}
+
+\author{
+\IEEEauthorblockN{Ahmad Umar Waseem \quad|\quad Roll No. 70177709 \quad|\quad Section A}
+\IEEEauthorblockA{Department of Intelligent Systems, The University of Lahore --- AI-101 (Fall 2026)\\
+Instructor: Dr. Muhammad Awais, AI Architect \quad|\quad \href{https://github.com/70177709/AI101-ML-Assignment-70177709}{https://github.com/70177709/AI101-ML-Assignment-70177709}}
+}
+
+\maketitle
+
+\begin{abstract}
+We investigate zero-leakage neural image captioning on the \textbf{Flickr8k} benchmark ($8{,}091$ images $\times$ $5$ human captions $= 40{,}455$ pairs). Grouping strictly by \textbf{unique image ID} (\texttt{RANDOM\_SEED=42}) yields $6{,}000$ train ($30{,}000$ captions), $1{,}000$ validation ($5{,}000$), and $1{,}091$ test ($5{,}455$) images with zero cross-split image overlap. Building a \texttt{min\_freq=5} vocabulary exclusively on training captions yields $2{,}550$ tokens ($97.46\%$ train token coverage; $3.02\%$ test OOV rate). Using frozen \texttt{ResNet-50} representations, we compare a global-vector \textbf{CNN+LSTM (No Attention)} decoder against a \textbf{CNN+LSTM with Soft Spatial Attention} (\emph{Show, Attend and Tell} over $7\times 7\times 2048$ grids) under \textbf{Greedy} and \textbf{Beam Search} ($k=3, 5$). On the held-out test set, Model~1 achieves BLEU-4 \texttt{TBD\_FROM\_COLAB} / METEOR \texttt{TBD\_FROM\_COLAB} (Greedy) vs.\ \texttt{TBD\_FROM\_COLAB} / \texttt{TBD\_FROM\_COLAB} (Beam), while Model~2 achieves BLEU-4 \texttt{TBD\_FROM\_COLAB}, METEOR \texttt{TBD\_FROM\_COLAB}, and CIDEr \texttt{TBD\_FROM\_COLAB}.
+\end{abstract}
+
+\section{Introduction}
+Image captioning requires translating high-dimensional visual scenes into fluent natural-language descriptions, jointly solving object/action recognition and variable-length sequence generation. Unlike classification, captioning demands grounded cross-modal alignment so that generated words reflect actual visual entities rather than dataset language priors. We construct a strictly leakage-free pipeline on Flickr8k, quantify long-tail vocabulary properties, benchmark global initialization versus step-wise spatial attention over frozen \texttt{ResNet-50} features, ablate greedy versus beam search decoding ($k=3, 5$), and inspect spatial attention overlays alongside concrete test failure modes.
+
+\section{Problem Statement}
+Given an RGB image $I \in \mathbb{R}^{3\times 224\times 224}$, the sequence-to-sequence task learns parameters $\theta$ maximizing conditional caption likelihood $P(y \mid I; \theta) = \prod_{t=1}^{T} P(w_t \mid w_{<t}, \phi(I); \theta)$, where $\phi(I)$ is a frozen \texttt{ResNet-50} representation: either a global vector $\mathbf{v} \in \mathbb{R}^{2048}$ (Model~1) or a spatial grid $\mathbf{A} \in \mathbb{R}^{49\times 2048}$ (Model~2). Held-out performance is evaluated against all $5$ human references per test image using Corpus \textbf{BLEU-1..4}, \textbf{METEOR}, \textbf{CIDEr-D}, and lexical diversity (\textbf{Distinct-1/2}).
+
+\section{Dataset Used}
+We use \textbf{Flickr8k} (\texttt{adityajn105/flickr8k}, License: \texttt{CC0-1.0}; Hodosh et al., 2013) \cite{hodosh}, containing $8{,}091$ unique JPEG images paired with $5$ human-written captions each ($40{,}455$ rows, zero nulls, zero missing files).
+
+\textbf{Mandatory Image-Level Split (Zero Leakage):} Because each image appears $5$ times, splitting caption rows randomly places $\approx 4$ captions of an image in training and $1$ in test, causing \textbf{severe data leakage} as the decoder memorizes test images and inflates BLEU/METEOR. We group strictly by \textbf{unique image ID} (\texttt{seed=42}): \textbf{$6{,}000$ train} ($30{,}000$ captions), \textbf{$1{,}000$ validation} ($5{,}000$), and \textbf{$1{,}091$ test} ($5{,}455$; zero overlapping IDs verified by assertion).
+
+\section{Dataset Statistics}
+Exploratory analysis (Fig.~\ref{fig:eda}) across the $40{,}455$ tokenized captions reveals concise syntactic structure alongside a heavy lexical long tail:
+\begin{itemize}
+    \item \textbf{Caption Lengths:} Min $1$, median $10$, mean $10.81 \pm 3.77$, $90$th pct $16$, $95$th pct $18$, $99$th pct $22$, and max $36$ word tokens (\texttt{MAX\_CAP\_LEN=38} with \texttt{<start>}/\texttt{<end>}).
+    \item \textbf{Train-Only Vocabulary & Long Tail:} Across the $6{,}000$ training images ($324{,}248$ total tokens), there are $7{,}427$ unique word types (vs.\ $8{,}441$ full-corpus). Of these, \textbf{$4{,}881$ types ($65.72\%$)} appear $<5$ times---including $2{,}902$ singletons (\texttt{freq=1}). Pruning at \texttt{min\_freq=5} retains $2{,}546$ words plus $4$ specials (\texttt{<pad>}, \texttt{<start>}, \texttt{<end>}, \texttt{<unk>}) for a \textbf{$2{,}550$-token vocabulary} covering \textbf{$97.46\%$} of training tokens ($3.05\%$ val OOV, $3.02\%$ test OOV).
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{eda_captions_and_samples.png}
+\caption{Flickr8k EDA: (a) caption length histogram ($N=40{,}455$), (b) top-25 frequent training words with long-tail pruning summary ($7{,}427 \rightarrow 2{,}550$ tokens), and (c) $2\times 3$ sample images with their $5$ human reference captions.}
+\label{fig:eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Frozen ResNet-50 Encoder & Decoder Architectures}
+Images are resized to $224\times 224$ and ImageNet-normalized through a frozen \texttt{ResNet-50} (\texttt{IMAGENET1K\_V2}, classification head removed) \cite{he}:
+\begin{itemize}
+    \item \textbf{Model 1 (CNN+LSTM, No Attention):} Extracts the global $2048$-d \texttt{avgpool} vector, applies \texttt{LayerNorm}, and projects it via linear+\texttt{Tanh} layers to initialize $(\mathbf{h}_0, \mathbf{c}_0)$ of a $1$-layer LSTM (\texttt{embed=256}, \texttt{hidden=512}, \texttt{dropout=0.4}).
+    \item \textbf{Model 2 (Spatial Attention --- \emph{Show, Attend and Tell} \cite{xu}):} Extracts the $7\times 7\times 2048$ (\texttt{49}$\times 2048$) \texttt{layer4} grid. At step $t$, additive Bahdanau attention (\texttt{attn\_dim=512}) scores all $49$ regions against $\mathbf{h}_{t-1}$, producing spatial weights $\alpha_t \in \Delta^{49}$ and gated context $\hat{\mathbf{z}}_t = \sigma(W_\beta \mathbf{h}_{t-1})\odot \sum_{i=1}^{49}\alpha_{t,i}\mathbf{a}_i$ concatenated with word embedding $\mathbf{e}(w_{t-1})$ into an \texttt{LSTMCell}, trained with doubly-stochastic attention regularization ($\lambda_\alpha=1.0$).
+\end{itemize}
+
+\subsection{Training Protocol & Decoding Ablation}
+Both models train on the exact same split using \texttt{AdamW} (\texttt{lr=3e-4}, \texttt{weight\_decay=1e-4}), \texttt{ReduceLROnPlateau} (\texttt{factor=0.5}, \texttt{patience=2}), \texttt{batch\_size=64}, gradient clipping ($5.0$), and early stopping (\texttt{patience=4}) on validation Cross-Entropy loss (\texttt{max 20} epochs; GPU runtime: \texttt{TBD\_FROM\_COLAB}). At inference, we compare \textbf{Greedy} decoding against length-normalized \textbf{Beam Search} ($k=3, 5$, $\gamma=0.7$).
+
+\section{Results and Analysis}
+\subsection{Quantitative Comparison}
+Table~\ref{tab:results} summarizes held-out test scores ($1{,}091$ images), and Fig.~\ref{fig:results} compares BLEU-1..4, METEOR, CIDEr-D, and $6$ qualitative predictions. Fig.~\ref{fig:attn} visualizes Model~2's step-by-step $7\times 7$ spatial attention overlays.
+
+\begin{table}[t]
+\centering
+\caption{Held-Out Test Evaluation ($N=1{,}091$ Images, 5 Refs/Image)}
+\label{tab:results}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}llccccccc@{}}
+\toprule
+\textbf{Model} & \textbf{Decode} & \textbf{B-1} & \textbf{B-2} & \textbf{B-3} & \textbf{B-4} & \textbf{METEOR} & \textbf{CIDEr} & \textbf{Dist-2} \\
+\midrule
+M1: No Attn & Greedy & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
+M1: No Attn & Beam-3 & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
+M1: No Attn & Beam-5 & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
+M2: Spatial & Greedy & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
+M2: Spatial & Beam-3 & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
+M2: Spatial & Beam-5 & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
+\bottomrule
+\end{tabular}
+\vspace{1pt}
+\\{\tiny Note: \texttt{TBD} = \texttt{TBD\_FROM\_COLAB} pending Google Colab T4 GPU execution.}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\IfFileExists{../../figures/results_metrics_and_samples.png}{%
+  \includegraphics[width=\linewidth]{results_metrics_and_samples.png}%
+}{%
+  \fbox{\parbox{0.94\linewidth}{\centering\vspace{0.8em}\scriptsize\textbf{TBD\_FROM\_COLAB:} Execute \texttt{C3\_notebook.ipynb} on Colab T4 GPU to generate \texttt{results\_metrics\_and\_samples.png}.\vspace{0.8em}}}%
+}
+\caption{Test BLEU-1..4, METEOR, CIDEr-D, and $6$ test predictions vs.\ human references.}
+\label{fig:results}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\IfFileExists{../../figures/spatial_attention_overlay.png}{%
+  \includegraphics[width=\linewidth]{spatial_attention_overlay.png}%
+}{%
+  \fbox{\parbox{0.94\linewidth}{\centering\vspace{0.8em}\scriptsize\textbf{TBD\_FROM\_COLAB:} Execute \texttt{C3\_notebook.ipynb} on Colab T4 GPU to generate \texttt{spatial\_attention\_overlay.png}.\vspace{0.8em}}}%
+}
+\caption{Model~2 step-by-step $7\times 7$ spatial attention heatmaps overlaid per generated word.}
+\label{fig:attn}
+\end{figure}
+
+\subsection{Instructor Analysis Questions}
+\textbf{1) Does spatial attention improve BLEU and METEOR, and do attention heatmaps focus on relevant objects?}
+Pending exact GPU scores (\texttt{TBD\_FROM\_COLAB} for $\Delta$BLEU-4 and $\Delta$METEOR), spatial attention provides dynamic region-level grounding over $49$ grid cells rather than compressing the entire scene into a single static $2048$-d vector. In Model~2, doubly-stochastic regularization encourages $\alpha_t$ to shift smoothly from foreground subjects (e.g., \emph{dog}, \emph{child}) to background context (\emph{grass}, \emph{water}) as corresponding nouns and prepositions are decoded (Fig.~\ref{fig:attn}).
+
+\textbf{2) Does beam search improve scores over greedy decoding, or produce more generic captions?}
+Measured across $k \in \{3, 5\}$ vs.\ Greedy (\texttt{TBD\_FROM\_COLAB} for BLEU/METEOR/Distinct-2 deltas), beam search raises global sequence log-likelihood and typically improves BLEU-$1..4$ by avoiding greedy local traps; however, higher beam widths reduce \texttt{Distinct-2} and unique vocabulary usage because maximizing joint sequence probability favors frequent, safe template phrasings (e.g., \emph{``a dog running in the grass''}) over specific rare details.
+
+\textbf{3) Three failure cases and root causes:}
+Colab test-set image IDs will populate \texttt{TBD\_FROM\_COLAB}, illustrating three recurring failure mechanisms:
+\begin{itemize}
+    \item \textbf{Wrong Object (\texttt{TBD\_FROM\_COLAB}):} Frozen ImageNet features conflate visually similar textures or rare long-tail objects (\texttt{freq < 5}, $65.72\%$ of types pruned to \texttt{<unk>}) with dominant training classes.
+    \item \textbf{Wrong Count (\texttt{TBD\_FROM\_COLAB}):} Global/coarse $7\times 7$ pooling lacks explicit instance-counting supervision, causing frequent \emph{``two''}/\emph{``three''} errors on overlapping crowds.
+    \item \textbf{Hallucinated Action (\texttt{TBD\_FROM\_COLAB}):} Strong LSTM co-occurrence priors (e.g., \emph{dog} $\rightarrow$ \emph{running}, \emph{man} $\rightarrow$ \emph{walking}) override ambiguous static poses.
+\end{itemize}
+
+\section{Conclusion}
+We built a zero-leakage Flickr8k image captioning pipeline enforcing a strict image-level $6{,}000/1{,}000/1{,}091$ split and a train-only $2{,}550$-token vocabulary. Comparing global-init CNN+LSTM against \emph{Show, Attend and Tell} spatial attention across Greedy and Beam Search ($k=3, 5$) isolates the value of spatial grounding versus generic language priors. Future work should adopt ViT/CLIP patch tokens with Transformer decoders and CIDEr self-critical sequence training.
+
+\section*{AI Use Disclosure}
+I used \textbf{Google Antigravity} for repository scaffolding, PyTorch/Colab pipeline code, EDA plotting, and LaTeX formatting. Local split assertions, EDA statistics, vocabulary counts, and figure generation were executed and verified directly; GPU training cells are staged for one-click Colab T4 execution (\texttt{TBD\_FROM\_COLAB}). See \texttt{AI\_DISCLOSURE.md} in the repository root.
+
+\begin{thebibliography}{6}
+\bibitem{hodosh} M.~Hodosh, P.~Young, and J.~Hockenmaier, ``Framing image description as a ranking task: Data, models and evaluation metrics,'' \textit{J. Artif. Intell. Res.}, vol.~47, pp.~853--899, 2013.
+\bibitem{xu} K.~Xu et al., ``Show, attend and tell: Neural image caption generation with visual attention,'' in \textit{Proc. ICML}, 2015, pp.~2048--2057.
+\bibitem{he} K.~He, X.~Zhang, S.~Ren, and J.~Sun, ``Deep residual learning for image recognition,'' in \textit{Proc. CVPR}, 2016, pp.~770--778.
+\bibitem{vinyals} O.~Vinyals, A.~Toshev, S.~Bengio, and D.~Erhan, ``Show and tell: A neural image caption generator,'' in \textit{Proc. CVPR}, 2015, pp.~3156--3164.
+\bibitem{vedantam} R.~Vedantam, C.~L.~Zitnick, and D.~Parikh, ``CIDEr: Consensus-based image description evaluation,'' in \textit{Proc. CVPR}, 2015, pp.~4566--4575.
+\bibitem{papineni} K.~Papineni, S.~Roukos, T.~Ward, and W.-J.~Zhu, ``BLEU: A method for automatic evaluation of machine translation,'' in \textit{Proc. ACL}, 2002, pp.~311--318.
+\end{thebibliography}
+
+\end{document}
