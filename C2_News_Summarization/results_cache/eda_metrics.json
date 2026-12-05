@@ -1,0 +1,38 @@
+{
+  "train_n": 20000,
+  "val_n": 2000,
+  "test_n": 2500,
+  "art_words": {
+    "Mean": 694.8731,
+    "Median": 637.0,
+    "P95": 1358.0,
+    "Min": 37,
+    "Max": 1967
+  },
+  "sum_words": {
+    "Mean": 51.6836,
+    "Median": 48.0,
+    "P95": 90.0,
+    "Min": 6,
+    "Max": 1185
+  },
+  "art_tokens": {
+    "Mean": 987.31365,
+    "Median": 903.0,
+    "P95": 1939.0499999999993,
+    "Min": 62,
+    "Max": 4496
+  },
+  "sum_tokens": {
+    "Mean": 74.98935,
+    "Median": 70.0,
+    "P95": 129.0,
+    "Min": 10,
+    "Max": 3151
+  },
+  "compression_ratio_mean": 14.911406082726202,
+  "compression_ratio_median": 12.886586361780317,
+  "novel_1gram_pct": 12.410478820667679,
+  "novel_2gram_pct": 51.415146698288396,
+  "novel_3gram_pct": 71.08611731125787
+}
