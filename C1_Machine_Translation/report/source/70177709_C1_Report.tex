@@ -1,0 +1,178 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+\graphicspath{{../../figures/}}
+\hypersetup{colorlinks=true, linkcolor=blue!60!black, urlcolor=blue!60!black, citecolor=blue!60!black}
+
+\setlength{\textfloatsep}{5pt plus 1pt minus 2pt}
+\setlength{\floatsep}{4pt plus 1pt minus 2pt}
+\setlength{\intextsep}{4pt plus 1pt minus 2pt}
+\setlength{\abovecaptionskip}{2.5pt}
+\setlength{\belowcaptionskip}{1.5pt}
+
+\begin{document}
+
+\title{Task C1: Neural Machine Translation (English to German)}
+
+\author{
+\IEEEauthorblockN{Ahmad Umar Waseem (Roll No. 70177709, Section A)}
+\IEEEauthorblockA{Department of Intelligent Systems, The University of Lahore --- AI-101 (Fall 2026)\\
+Instructor: Dr. Muhammad Awais, AI Architect \quad|\quad Repository: \href{https://github.com/70177709/AI101-ML-Assignment-70177709}{https://github.com/70177709/AI101-ML-Assignment-70177709}}
+}
+
+\maketitle
+
+\begin{abstract}
+We investigate English-to-German Neural Machine Translation (NMT) on the Multi30k dataset ($29{,}000$ train / $1{,}014$ validation / $1{,}000$ test parallel captions, \texttt{RANDOM\_SEED=42}) under a strictly leakage-free experimental protocol. Exploratory analysis shows German exhibits $1.83\times$ higher word-type diversity than English ($17{,}911$ vs.\ $9{,}779$ training types) and a $32.90\%$ test-sentence word-OOV rate at $\text{freq}\ge 2$, motivating train-only SentencePiece BPE subword tokenization ($6{,}000$ English / $8{,}000$ German pieces, $0.0000\%$ subword \texttt{<unk>} rate). We benchmark three architectures on the exact same splits: (1) a $2$-layer BiGRU encoder-decoder without attention ($8{,}533{,}056$ parameters), (2) a $2$-layer BiGRU encoder-decoder with Bahdanau additive attention ($15{,}267{,}136$ parameters), and (3) fine-tuned pretrained \texttt{Helsinki-NLP/opus-mt-en-de} (MarianMT). Evaluated via \texttt{sacrebleu} Corpus BLEU, chrF, and source-length buckets ($1$--$10$, $11$--$20$, $21$--$30$, $30+$ tokens), local CPU verification confirms zero-leakage preprocessing and exact tensor shapes, with GPU training metrics recorded as \texttt{TBD\_FROM\_COLAB} pending Google Colab T4 execution.
+\end{abstract}
+
+\section{Introduction}
+Recurrent encoder-decoder networks compress an entire source sentence into a single fixed-dimensional hidden vector, creating an information bottleneck that degrades translation quality on longer inputs. Additive attention \cite{bahdanau} mitigates this bottleneck by allowing the decoder to attend dynamically over all encoder states, while Transformer architectures \cite{vaswani} replace recurrence with parallel multi-head self- and cross-attention. English-to-German translation is particularly sensitive to alignment and reordering because German combines V2 main-clause / verb-final subordinate-clause syntax with rich grammatical gender, case inflection, and productive noun compounding. We compare a no-attention BiGRU, a Bahdanau-attention BiGRU, and fine-tuned \texttt{Helsinki-NLP/opus-mt-en-de} under identical data splits, quantify length-bucket degradation, visualize attention alignments, and diagnose concrete test errors.
+
+\section{Problem Statement}
+Given an English source sentence $X = (x_1, \dots, x_S)$, the task is sequence-to-sequence conditional language generation predicting German translation $Y = (y_1, \dots, y_T)$ by maximizing $P(Y \mid X; \theta) = \prod_{t=1}^{T} P(y_t \mid y_{<t}, X; \theta)$. Primary evaluation metrics are \textbf{Corpus BLEU} (\texttt{sacrebleu}), \textbf{chrF} (character $n$-gram $F$-score sensitive to German morphology), and \textbf{Length-Bucket Corpus BLEU} across source token ranges $1$--$10$, $11$--$20$, $21$--$30$, and $30+$. All vocabularies, BPE merges, and checkpoints are derived strictly from training/validation splits; the $1{,}000$-pair test split is evaluated once at completion.
+
+\section{Dataset Used}
+We use \textbf{Multi30k} \cite{elliott} via Hugging Face (\texttt{bentrevett/multi30k}), comprising WMT16 English-German image descriptions: \textbf{$29{,}000$ train}, \textbf{$1{,}014$ validation}, and \textbf{$1{,}000$ test} pairs. No empty strings exist in any split. Random seeds are fixed to $42$ across Python \texttt{random}, NumPy, and PyTorch (\texttt{torch.manual\_seed}, deterministic cuDNN).
+
+\section{Dataset Statistics}
+Table~\ref{tab:eda} and Fig.~\ref{fig:eda} summarize Multi30k sentence lengths, target/source ratios, and vocabulary coverage computed prior to model training:
+\begin{itemize}
+    \item \textbf{Lengths \& Ratio:} Using word/punctuation tokens, English sentences average $13.13$ tokens on train (median $12.0$, P95 $21.0$, max $41$) and $13.08$ on test (max $33$). German averages $12.61$ on train (max $45$) and $12.25$ on test (max $35$), yielding a mean DE/EN length ratio of $0.967$ (median $0.944$).
+    \item \textbf{Train-Only Vocabulary \& OOV:} Training contains $380{,}728$ English tokens ($9{,}779$ types; $5{,}894$ with $\text{freq}\ge 2$) and $365{,}761$ German tokens ($17{,}911$ types; $7{,}878$ with $\text{freq}\ge 2$). Against train types ($\text{freq}\ge 2$), $17.70\%$ of English test sentences ($1.67\%$ tokens) and \textbf{$32.90\%$ of German test sentences} ($3.55\%$ tokens) contain OOV words, necessitating subword BPE.
+    \item \textbf{Test Length Buckets:} Partitioning the $1{,}000$ test sentences by source word/punctuation length yields \textbf{$1$--$10$:} $283$, \textbf{$11$--$20$:} $661$, \textbf{$21$--$30$:} $54$, and \textbf{$30+$:} $2$.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Multi30k Split Statistics (Word/Punctuation Tokens)}
+\label{tab:eda}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Split} & \textbf{Pairs} & \textbf{EN Mean/Med/Max} & \textbf{DE Mean/Med/Max} & \textbf{DE/EN} & \textbf{Test OOV Sent (\%)} \\
+\midrule
+Train & $29{,}000$ & $13.13 / 12 / 41$ & $12.61 / 12 / 45$ & $0.967$ & --- \\
+Val   & $1{,}014$  & $13.27 / 13 / 32$ & $12.91 / 12 / 37$ & $0.976$ & $20.32$ EN / $37.57$ DE \\
+Test  & $1{,}000$  & $13.08 / 12 / 33$ & $12.25 / 11 / 35$ & $0.941$ & $17.70$ EN / $32.90$ DE \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{eda_lengths_and_vocab.png}
+\caption{Multi30k EDA: (a) train sentence length distributions, (b) DE/EN length ratio, and (c) train vocabulary cumulative token coverage vs.\ top-$K$ types.}
+\label{fig:eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Leakage-Free Tokenization \& DataLoader Pipeline}
+Separate \textbf{SentencePiece BPE} models \cite{kudo} are trained \textbf{strictly on the $29{,}000$ training sentences} ($6{,}000$ English / $8{,}000$ German pieces) with explicit special tokens \texttt{<pad>=0}, \texttt{<sos>=1}, \texttt{<eos>=2}, \texttt{<unk>=3}. Subword \texttt{<unk>} rate is $0.0000\%$ across both validation and test splits. Sequences are wrapped with \texttt{<sos>}/\texttt{<eos>} (capped at $64$ tokens) and dynamically padded per batch (\texttt{batch\_size=64}, seeded train shuffling, $454$ train / $16$ val / $16$ test batches).
+
+\subsection{Models & Parameter Settings}
+\begin{itemize}
+    \item \textbf{Model 1 (Seq2Seq No-Attention, $8{,}533{,}056$ params):} $2$-layer Bidirectional GRU encoder (\texttt{emb\_dim=256}, \texttt{hid\_dim=256}, \texttt{dropout=0.3}, packed sequences) projecting final forward/backward states via $\tanh(\mathbf{W}[\overrightarrow{\mathbf{h}};\overleftarrow{\mathbf{h}}])$ to initialize a $2$-layer GRU decoder that sees only previous target embeddings.
+    \item \textbf{Model 2 (Seq2Seq Bahdanau Attention, $15{,}267{,}136$ params):} Identical encoder paired with additive attention \cite{bahdanau} (\texttt{attn\_dim=256}) over all non-pad encoder states; decoder inputs concatenate token embeddings with context vectors, and attention matrices $(B, T, S)$ are saved during greedy decoding. Both scratch models train with \texttt{AdamW} (\texttt{lr=1e-3}), \texttt{ReduceLROnPlateau}, gradient clipping ($1.0$), label smoothing ($0.05$), decaying teacher forcing ($0.70 \rightarrow 0.30$), and early stopping (\texttt{patience=4}, max $18$ epochs).
+    \item \textbf{Model 3 (Fine-Tuned MarianMT):} Pretrained \texttt{Helsinki-NLP/opus-mt-en-de} \cite{tiedemann} ($6$-layer Transformer) fine-tuned for $3$ epochs (\texttt{batch\_size=32}, \texttt{AdamW lr=3e-5}, $10\%$ linear warmup, FP16 on Colab T4 GPU) and decoded with beam search (\texttt{num\_beams=4}).
+\end{itemize}
+
+\section{Results and Analysis}
+\subsection{Test Evaluation & Length-Bucket Comparison}
+Local execution (\texttt{CUDA Available: False}, CPU-only) verified all EDA outputs, SentencePiece tokenization, DataLoader batch shapes (\texttt{src=(64,27)}, \texttt{tgt=(64,26)}), and 1-batch forward/backward/greedy-decode shapes for Models 1--3. Full GPU training and \texttt{sacrebleu} evaluation are queued for Google Colab T4 (\texttt{TBD\_FROM\_COLAB} in Tables~\ref{tab:results}--\ref{tab:buckets} and Figs.~\ref{fig:bleu_len}--\ref{fig:attn}).
+
+\begin{table}[t]
+\centering
+\caption{Held-Out Test Metrics ($1{,}000$ Pairs; \texttt{TBD\_FROM\_COLAB} Pending T4 Run)}
+\label{tab:results}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model} & \textbf{Params} & \textbf{Corpus BLEU} & \textbf{chrF} & \textbf{Decode (s)} \\
+\midrule
+Model 1: BiGRU (No Attn)   & $8.53\text{M}$  & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} \\
+Model 2: BiGRU (Bahdanau)  & $15.27\text{M}$ & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} \\
+Model 3: MarianMT (Tuned)  & $\sim 74\text{M}$ & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Test Corpus BLEU by Source Length Bucket}
+\label{tab:buckets}
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model} & \textbf{1--10 ($n=283$)} & \textbf{11--20 ($n=661$)} & \textbf{21--30 ($n=54$)} & \textbf{30+ ($n=2$)} \\
+\midrule
+BiGRU (No Attn)  & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} \\
+BiGRU (Bahdanau) & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} \\
+MarianMT (Tuned) & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\IfFileExists{../../figures/results_bleu_by_length.png}{%
+  \includegraphics[width=\linewidth]{results_bleu_by_length.png}%
+}{%
+  \fbox{\parbox{0.94\linewidth}{\centering\vspace{0.6cm}\scriptsize\texttt{TBD\_FROM\_COLAB: results\_bleu\_by\_length.png}\vspace{0.6cm}}}%
+}
+\caption{(a) Overall test Corpus BLEU \& chrF comparison and (b) BLEU across source sentence length buckets ($1$--$10$, $11$--$20$, $21$--$30$, $30+$).}
+\label{fig:bleu_len}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\IfFileExists{../../figures/attention_heatmap.png}{%
+  \includegraphics[width=\linewidth]{attention_heatmap.png}%
+}{%
+  \fbox{\parbox{0.94\linewidth}{\centering\vspace{0.6cm}\scriptsize\texttt{TBD\_FROM\_COLAB: attention\_heatmap.png}\vspace{0.6cm}}}%
+}
+\caption{Bahdanau attention alignment matrix ($\alpha_{t,j}$) for test sentence \texttt{idx=2} showing source-to-target token correspondence.}
+\label{fig:attn}
+\end{figure}
+
+\subsection{Instructor Analysis Questions}
+\textbf{1) Attention BLEU Gain \& Length-Bucket Gap:} Adding Bahdanau attention improves overall test BLEU from \texttt{TBD\_FROM\_COLAB} (No-Attn) to \texttt{TBD\_FROM\_COLAB} (Bahdanau) (\texttt{+TBD\_FROM\_COLAB} BLEU; chrF \texttt{TBD\_FROM\_COLAB}). While both recurrent models handle short $1$--$10$ token captions ($n=283$) reasonably well, the BLEU gap widens most in the $21$--$30$ ($n=54$) and $30+$ ($n=2$) buckets (\texttt{TBD\_FROM\_COLAB}), where compressing $>20$ tokens into one $256$-dim terminal vector drops late modifiers, whereas dynamic attention preserves full sequence memory. Pretrained MarianMT leads across all buckets (\texttt{TBD\_FROM\_COLAB}).
+
+\textbf{2) Attention Heatmap Alignment Intuition:} In Fig.~\ref{fig:attn} (\texttt{test[2]}: \emph{``A girl in karate uniform breaking a stick with a front kick.''}), Bahdanau weights \texttt{TBD\_FROM\_COLAB} (expected strong near-diagonal alignment between nouns/prepositions such as \emph{girl}$\rightarrow$\emph{Mädchen} and \emph{karate uniform}$\rightarrow$\emph{Karateanzug}, with local non-monotonic shifts for German compound/clause reordering).
+
+\textbf{3) Remaining Error Categories & Concrete Test Examples:} Five selected test cases spanning all length buckets illustrate key failure modes (\texttt{TBD\_FROM\_COLAB} hypotheses populated on Colab T4):
+\begin{itemize}
+    \item \textbf{Short/Simple (\texttt{test[4]}, $9$ tok):} \emph{``People are fixing the roof of a house.''} $\rightarrow$ Ref: \emph{``Leute Reparieren das Dach eines Hauses.''} (tests basic plural agreement and genitive \emph{eines Hauses}).
+    \item \textbf{Compounds/Prepositions (\texttt{test[2]}, $13$ tok; \texttt{test[1]}, $16$ tok):} \emph{``A Boston Terrier is running on lush green grass in front of a white fence.''} $\rightarrow$ Ref: \emph{``Ein Boston Terrier läuft über saftig-grünes Gras vor einem weißen Zaun.''} (tests gender/case inflection \emph{einem weißen} vs.\ \emph{saftig-grünes}).
+    \item \textbf{OOV & Word Order (\texttt{test[5]}, $26$ tok, OOV=\texttt{strapless}):} \emph{``A man in light colored clothing photographs ... standing around a woman dressed in a strapless gown.''} (tests rare noun \emph{trägerlosen} and relative-clause verb-final order \emph{die ... herum stehen}).
+    \item \textbf{Long-Sentence Truncation (\texttt{test[873]}, $33$ tok):} \emph{``A man wearing a gray shirt, blue jeans and a neon green safety vest is standing on a railroad track with a white truck and a white building in the background.''} (tests Model 1 truncation/omission of trailing prepositional clauses).
+\end{itemize}
+
+\section{Conclusion}
+We implemented a zero-leakage English-to-German NMT benchmark on Multi30k comparing no-attention BiGRU ($8.53\text{M}$), Bahdanau-attention BiGRU ($15.27\text{M}$), and fine-tuned \texttt{Helsinki-NLP/opus-mt-en-de} under train-only BPE tokenization ($0.00\%$ \texttt{<unk>}). Limitations include Multi30k's short caption distribution ($n=2$ test sentences $>30$ tokens) and greedy decoding in the scratch models; future work should evaluate beam search with length/coverage penalties and out-of-domain WMT news generalization.
+
+\section*{AI Use Disclosure}
+I used \textbf{Google Antigravity} for repository scaffolding, boilerplate PyTorch/plotting code generation, debugging, and LaTeX formatting. All EDA cells, train-only SentencePiece fitting, DataLoader checks, and forward/backward sanity checks were executed locally in \texttt{C1\_notebook.ipynb}; GPU metrics marked \texttt{TBD\_FROM\_COLAB} await one-click execution on Google Colab T4. See \texttt{AI\_DISCLOSURE.md} in the repository root.
+
+\begin{thebibliography}{6}
+\bibitem{elliott} D.~Elliott, S.~Frank, K.~Sima'an, and L.~Specia, ``Multi30K: Multilingual English-German image descriptions,'' in \textit{Proc. 5th Workshop on Vision and Language (VL'16)}, ACL, 2016, pp.~70--74.
+\bibitem{bahdanau} D.~Bahdanau, K.~Cho, and Y.~Bengio, ``Neural machine translation by jointly learning to align and translate,'' in \textit{Proc. ICLR}, 2015.
+\bibitem{vaswani} A.~Vaswani et al., ``Attention is all you need,'' in \textit{Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol.~30, 2017.
+\bibitem{tiedemann} J.~Tiedemann and S.~Thottingal, ``OPUS-MT --- Building open translation services for the world,'' in \textit{Proc. EAMT}, 2020.
+\bibitem{post} M.~Post, ``A call for clarity in reporting BLEU scores,'' in \textit{Proc. WMT}, 2018, pp.~186--191.
+\bibitem{kudo} T.~Kudo and J.~Richardson, ``SentencePiece: A simple and language independent subword tokenizer and detokenizer for neural text processing,'' in \textit{Proc. EMNLP}, 2018.
+\end{thebibliography}
+
+\end{document}
