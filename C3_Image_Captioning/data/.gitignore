@@ -1,0 +1,16 @@
+# Large local caches for C3 (images & extracted features)
+Images/
+*.jpg
+*.jpeg
+*.png
+*.txt
+*.zip
+*.npy
+*.npz
+*.memmap
+*.dat
+*.pt
+*.pth
+*.h5
+features_cache/
+!README.md
