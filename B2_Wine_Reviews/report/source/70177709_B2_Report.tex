@@ -1,0 +1,159 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+\graphicspath{{../../figures/}}
+\hypersetup{colorlinks=true, linkcolor=blue!60!black, urlcolor=blue!60!black, citecolor=blue!60!black}
+
+\setlength{\textfloatsep}{5pt plus 1pt minus 2pt}
+\setlength{\floatsep}{4pt plus 1pt minus 2pt}
+\setlength{\intextsep}{4pt plus 1pt minus 2pt}
+\setlength{\abovecaptionskip}{2.5pt}
+\setlength{\belowcaptionskip}{1.5pt}
+
+\begin{document}
+
+\title{Task B2: Predicting Wine Critic Scores from Tasting Notes and Metadata}
+
+\author{
+\IEEEauthorblockN{Ahmad Umar Waseem (Roll No. 70177709, Section A)}
+\IEEEauthorblockA{Department of Intelligent Systems, The University of Lahore --- AI-101 (Fall 2026)\\
+Instructor: Dr. Muhammad Awais, AI Architect \quad|\quad \href{https://github.com/70177709/AI101-ML-Assignment-70177709}{https://github.com/70177709/AI101-ML-Assignment-70177709}}
+}
+
+\maketitle
+
+\begin{abstract}
+We predict Wine Enthusiast critic scores ($80$--$100$ points) from unstructured tasting notes and structured bottle metadata under a strictly leakage-free pipeline (\texttt{random\_state=42}). Pre-split de-duplication removes $10{,}016$ duplicate reviews ($129{,}971 \rightarrow N=119{,}955$ unique wines), eliminating $12.12\%$ potential train--test overlap. After an $80/10/10$ split, a training-fitted \texttt{ColumnTransformer} fuses standardized $\log(\text{price})$ (plus a missingness indicator), top-$N$ one-hot metadata ($320$ features), and uni-/bi-gram TF-IDF ($40{,}000$ features). Benchmarking Dummy, Ridge ($\alpha=2.0$), \texttt{SGDRegressor} ($\alpha=10^{-6}$), and \texttt{LGBMRegressor} ($\text{lr}=0.1$, $127$ leaves, $347$ trees), LightGBM achieves the strongest held-out generalization (Test \textbf{MAE $=1.1455$}, \textbf{RMSE $=1.4675$}, \textbf{$R^2=0.7753$}), closely followed by Ridge ($R^2=0.7698$). Pool~B modality ablation proves tasting-note prose adds $+0.3061$ $R^2$ beyond metadata alone ($0.4692 \rightarrow 0.7753$), while points-band analysis shows regression to the mean inflates error in the $80$--$82$ ($1.7188$ MAE) and $95$--$100$ ($1.9784$ MAE) tails.
+\end{abstract}
+
+\section{Introduction}
+Wine critics evaluate quality on a $100$-point scale alongside sensory tasting notes describing aroma, tannin, acidity, and finish, plus origin and price metadata. Predicting critic scores from mixed tabular and text inputs tests how effectively linear and tree models fuse sparse lexical signals with structured bottle attributes. We establish a zero-leakage benchmark on Kaggle's Wine Reviews dataset, enforce mandatory pre-split de-duplication, compare four regression families, quantify modality contributions via ablation, and interpret errors across score bands and Ridge coefficients.
+
+\section{Problem Statement}
+Given a review record $i$ comprising bottle price $p_i$ (modeled as $\log p_i$ with median imputation and a binary missingness indicator), five categorical metadata attributes (\texttt{country}, \texttt{province}, \texttt{variety}, \texttt{winery}, \texttt{taster\_name}), and free-text tasting note \texttt{description}, the task is \textbf{supervised regression} predicting continuous critic score $y_i \in [80, 100]$ (\texttt{points}). Models are tuned strictly on the validation set and evaluated once on the held-out test set via \textbf{MAE}, \textbf{RMSE}, and \textbf{$R^2$}.
+
+\section{Dataset Used}
+We use the \textbf{Wine Reviews (Wine Enthusiast)} dataset from Kaggle (\texttt{zynicide/wine-reviews}, file \texttt{winemag-data-130k-v2.csv}, License: \texttt{CC-BY-NC-SA-4.0}) \cite{kaggle_wine}. Raw data contain \textbf{$129{,}971$ rows $\times 13$ columns} (using \texttt{index\_col=0}). \textbf{Crucial Pre-Split De-duplication:} Prior to splitting, we drop $9{,}983$ exact full-row duplicates ($129{,}971 \rightarrow 119{,}988$) and $33$ additional duplicate \texttt{description} rows ($119{,}988 \rightarrow \mathbf{119{,}955}$ unique reviews; $10{,}016$ duplicates removed, $7.71\%$). Leaving duplicates in causes severe train--test leakage because identical tasting notes and labels appear in both training and test splits, enabling memorization rather than generalization.
+
+\section{Dataset Statistics}
+On the cleaned $N=119{,}955$ reviews (Fig.~\ref{fig:eda1}), \texttt{points} is nearly symmetric ($\mu=88.4423$, $\sigma=3.0930$, median $88$, skew $0.0436$). Bottle \texttt{price} ($8{,}388$ missing, $6.99\%$) spans $\$4$--$\$3{,}300$ ($\mu=\$35.62$, median $\$25.00$) with extreme skewness ($17.9597$); taking $\log(\text{price})$ reduces skewness to $0.5998$ and raises Pearson correlation with \texttt{points} from $r=0.4166$ to \textbf{$r=0.6177$} (Spearman $\rho=0.6125$). Tasting-note length ($\mu=40.42\pm 11.20$ words, $242.82$ chars) also correlates strongly with score ($r=0.5218$ words, $r=0.5622$ chars). Across top-10 countries and varieties (Fig.~\ref{fig:eda2}), the \textbf{US} ($50{,}448$, $\mu=88.56$), \textbf{France} ($20{,}351$, $88.87$), and \textbf{Italy} ($17{,}921$, $88.58$) dominate volume while \textbf{Austria} ($90.13$) and \textbf{Germany} ($89.90$) lead mean score; \textbf{Pinot Noir} ($12{,}277$, $89.43$), \textbf{Chardonnay} ($10{,}867$, $88.32$), and \textbf{Riesling} ($4{,}773$, $89.48$) lead top varieties.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{eda_points_price.png}
+\caption{(a) Distribution of \texttt{points} ($N=119{,}955$), (b) $\log(\text{price})$ histogram, (c) $\log(\text{price})$ vs.\ \texttt{points} ($r=0.618$), and (d) description word count vs.\ \texttt{points} ($r=0.522$).}
+\label{fig:eda1}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{eda_top_categories.png}
+\caption{Top-10 countries (a--b) and grape varieties (c--d) by unique review count and mean critic score (dashed line: global mean $88.44$).}
+\label{fig:eda2}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+We benchmark four supervised regressors on identical combined features: (1) \textbf{DummyRegressor} (mean baseline, $88.4407$), (2) \textbf{Ridge Regression} (\texttt{lsqr} solver, $L_2$ penalty), (3) \textbf{SGDRegressor} (\texttt{squared\_error}, adaptive LR, early stopping), and (4) \textbf{LightGBM Regressor} (\texttt{LGBMRegressor}, histogram GBDT on sparse \texttt{float32} matrices).
+
+\subsection{Data Split Approach}
+After de-duplication, an $80/10/10$ split (\texttt{random\_state=42}) yields \textbf{Train $95{,}964$} ($\mu=88.441$), \textbf{Validation $11{,}995$} ($\mu=88.440$), and \textbf{Test $11{,}996$} ($\mu=88.456$) with verified zero \texttt{description} overlap. All transforms fit exclusively on \texttt{X\_train} inside a \texttt{ColumnTransformer}: (i) $\log(\text{price})$ with median \texttt{SimpleImputer}, \texttt{StandardScaler}, and binary \texttt{MissingIndicator} ($2$ features); (ii) custom \texttt{TopNCategoryGrouper} keeping the top-$N$ training categories (\texttt{country}: $25$, \texttt{province}: $60$, \texttt{variety}: $60$, \texttt{winery}: $150$, \texttt{taster\_name}: $20$; missing $\rightarrow$ \texttt{"Missing"}, rare/unseen $\rightarrow$ \texttt{"Other"}) + \texttt{OneHotEncoder} ($318$ features; $320$ total metadata); and (iii) \texttt{TfidfVectorizer} (\texttt{ngram\_range=(1,2)}, \texttt{min\_df=5}, \texttt{max\_features=40000}, \texttt{sublinear\_tf=True}), totaling \textbf{$40{,}320$ combined features}.
+
+\subsection{Parameter Settings}
+All models were tuned on validation RMSE: \textbf{Ridge} $\alpha \in \{0.1, 0.5, 1, 2, 5, 10, 20, 50\}$ selected $\alpha=2.0$ (Val RMSE $1.4563$); \textbf{SGDRegressor} $\alpha \in \{10^{-6}, 10^{-5}, 5\times 10^{-5}, 10^{-4}, 5\times 10^{-4}, 10^{-3}\}$ selected $\alpha=10^{-6}$ (Val RMSE $1.4570$); \textbf{LightGBM} ($\text{colsample}=0.10$, $\text{subsample}=0.8$, $\text{max\_bin}=63$, early stopping $30$) swept $\text{lr} \in \{0.05, 0.10\}$ and $\text{leaves} \in \{31, 63, 127\}$, selecting \textbf{$\text{lr}=0.10$, $\text{leaves}=127$, $\text{trees}=347$} (Val RMSE \textbf{$1.4418$}, $R^2=0.7809$).
+
+\section{Results and Analysis}
+\subsection{Test-Set Models, Pool B Ablation, and Points-Band MAE}
+Tables~\ref{tab:results}--\ref{tab:bands} and Figs.~\ref{fig:res}--\ref{fig:ablation} report once-only held-out test results ($N=11{,}996$). \textbf{LightGBM} achieves the best overall performance (\textbf{MAE $=1.1455$}, \textbf{RMSE $=1.4675$}, \textbf{$R^2=0.7753$}), followed closely by Ridge ($R^2=0.7698$) and \texttt{SGDRegressor} ($R^2=0.7684$), cutting RMSE by $52.6\%$ over the Dummy baseline ($3.0959$).
+
+\begin{table}[t]
+\centering
+\caption{Held-Out Test Set Performance \& Pool B Ablation ($N=11{,}996$)}
+\label{tab:results}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Model / Setting} & \textbf{Features (Dim)} & \textbf{MAE} & \textbf{RMSE} & \textbf{$R^2$} \\
+\midrule
+DummyRegressor (Mean) & Combined ($40{,}320$) & 2.5378 & 3.0959 & 0.0000 \\
+SGDRegressor ($\alpha=10^{-6}$) & Combined ($40{,}320$) & 1.1683 & 1.4899 & 0.7684 \\
+Ridge ($\alpha=2.0$) & Combined ($40{,}320$) & 1.1637 & 1.4854 & 0.7698 \\
+\textbf{LightGBM (lr$=0.1$, $127$ leaves)} & \textbf{Combined ($40{,}320$)} & \textbf{1.1455} & \textbf{1.4675} & \textbf{0.7753} \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Mandatory Pool B Ablation (Best Family: LightGBM):}} \\
+Metadata Only (lr$=0.1$, $63$ leaves) & Metadata ($320$) & 1.7826 & 2.2556 & 0.4692 \\
+Text Only (lr$=0.1$, $63$ leaves) & TF-IDF ($40{,}000$) & 1.3246 & 1.6895 & 0.7022 \\
+\textbf{Combined (Meta + Text)} & \textbf{All ($40{,}320$)} & \textbf{1.1455} & \textbf{1.4675} & \textbf{0.7753} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Test MAE \& Bias by Points Band (LightGBM vs.\ Ridge \& SGD)}
+\label{tab:bands}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+\textbf{Band} & \textbf{$n$} & \textbf{Mean True} & \textbf{Pred (LGBM)} & \textbf{Bias} & \textbf{MAE$_{\text{LGBM}}$} & \textbf{MAE$_{\text{Ridge}}$} & \textbf{MAE$_{\text{SGD}}$} \\
+\midrule
+$80$--$84$ & $1{,}193$ & 83.14 & 84.28 & $+1.14$ & \textbf{1.4139} & 1.5165 & 1.4638 \\
+$85$--$89$ & $6{,}242$ & 87.11 & 87.37 & $+0.27$ & \textbf{1.0202} & 1.0276 & 1.0490 \\
+$90$--$94$ & $4{,}325$ & 91.42 & 90.71 & $-0.71$ & \textbf{1.2068} & 1.2188 & 1.2201 \\
+$95$--$100$ & $236$ & 95.66 & 93.81 & $-1.85$ & 1.9784 & 1.9702 & \textbf{1.8803} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{results_residuals_bands.png}
+\caption{(a) LightGBM test residuals vs.\ predicted score, and (b) test MAE across points bands showing U-shaped tail error.}
+\label{fig:res}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{ablation_and_words.png}
+\caption{(a) Pool~B modality ablation for LightGBM, and (b) top Ridge TF-IDF words pushing predicted wine scores down/up.}
+\label{fig:ablation}
+\end{figure}
+
+\subsection{Analytical Discussion (Instructor Questions)}
+\textbf{1) How much does the tasting note add beyond price and origin?}
+Metadata alone ($\log(\text{price})$, missing flag, origin, variety, winery, taster) reaches $R^2=0.4692$ (MAE $=1.7826$, RMSE $=2.2556$; $R^2=0.4865$ with dense $\text{colsample}=0.8$). Adding \texttt{description} TF-IDF boosts $R^2$ by \textbf{$+0.3061$} to \textbf{$0.7753$}, cutting MAE by \textbf{$-35.7\%$} ($1.7826 \rightarrow 1.1455$) and RMSE by \textbf{$-34.9\%$} ($2.2556 \rightarrow 1.4675$). Notably, \textbf{Text Only} ($R^2=0.7022$, MAE $=1.3246$) beats Metadata Only by $+0.2330$ $R^2$, while Combined adds $+0.0731$ $R^2$ over text alone.
+
+\textbf{2) Which words push predicted scores up or down (Ridge)?}
+From \texttt{Ridge} ($\alpha=2.0$, Fig.~\ref{fig:ablation}b), top positive words reflect complexity and aging: \textit{beautiful} ($+8.03$), \textit{gorgeous} ($+7.84$), \textit{complex} ($+7.63$), \textit{delicious} ($+7.51$), \textit{superb} ($+6.96$), \textit{years} ($+6.43$), \textit{beautifully} ($+6.37$), \textit{impressive} ($+6.27$), \textit{rich} ($+6.15$), and \textit{long} ($+6.11$). Top negative drivers signal dilution or flaws: \textit{lacks} ($-6.14$), \textit{thin} ($-5.18$), \textit{odd} ($-4.95$), \textit{sour} ($-4.81$), \textit{vegetal} ($-4.72$), \textit{strange} ($-4.50$), \textit{simple} ($-4.36$), \textit{flat} ($-4.10$), \textit{sugary} ($-4.07$), and \textit{bitter} ($-4.07$).
+
+\textbf{3) Why are the extremes ($80$--$82$ and $95+$) predicted worst? (Regression to the mean):}
+Because $88.09\%$ of test reviews cluster in $85$--$94$ ($\mu=88.44$), models minimizing squared error estimate $\mathbb{E}[y\mid\mathbf{x}]$; under residual ambiguity, predictions shrink toward the global mean ($88.44$), amplified by $L_2$ regularization and tree leaf averaging. Thus, \textbf{$80$--$82$} ($n=304$, actual $81.45$) is over-predicted at $82.99$ ($+1.54$ bias, MAE $=1.7188$), and \textbf{$95$--$100$} ($n=236$, actual $95.66$) is under-predicted at $93.81$ ($-1.85$ bias, MAE $=1.9784$), whereas $85$--$89$ achieves MAE $=1.0202$ (Table~\ref{tab:bands}).
+
+\textbf{4) What would happen without de-duplication, and why?}
+Splitting the raw $129{,}971$ rows without de-duplication leaks \textbf{$1{,}576$ ($12.12\%$)} of the $12{,}998$ test rows directly from \texttt{train}. On \texttt{Ridge} ($\alpha=2.0$), overall test metrics appear spuriously better (MAE $=1.1289$, RMSE $=1.4438$, $R^2=0.7796$ vs.\ clean $1.1637$, $1.4854$, $0.7698$) because the $1{,}576$ leaked duplicate rows score MAE $=0.9354$ (RMSE $=1.1821$) vs.\ $1.1555$ on unseen reviews via memorization.
+
+\section{Conclusion}
+Pre-split de-duplication ($129{,}971 \rightarrow 119{,}955$), $\log(\text{price})$, and training-fitted TF-IDF + top-$N$ metadata enabled \texttt{LightGBM} to achieve $R^2=0.7753$ (MAE $=1.1455$) on unseen reviews, with tasting prose contributing $+0.3061$ $R^2$ over metadata alone. Future work should explore pretrained transformer encoders, vintage extraction from \texttt{title}, and tail-aware losses to reduce mean-shrinkage in the $95+$ tier.
+
+\section*{AI Use Disclosure}
+I used \textbf{Google Antigravity} for pipeline scaffolding, visualization templates, and LaTeX formatting. Every cell in \texttt{B2\_notebook.ipynb} was executed top-to-bottom in Python 3.11 and all metrics, plots, and analytical answers were verified directly against executed outputs. See \texttt{AI\_DISCLOSURE.md} in the repository root.
+
+\begin{thebibliography}{4}
+\bibitem{kaggle_wine} Z.~Thoutt (\texttt{zynicide}), ``Wine Reviews (Wine Enthusiast, 130k),'' Kaggle Dataset (CC-BY-NC-SA-4.0), 2017. [Online]. Available: \url{https://www.kaggle.com/datasets/zynicide/wine-reviews}
+\bibitem{sklearn} F.~Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011.
+\bibitem{lgbm} G.~Ke et al., ``LightGBM: A highly efficient gradient boosting decision tree,'' in \textit{Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol. 30, 2017.
+\bibitem{esl} T.~Hastie, R.~Tibshirani, and J.~Friedman, \textit{The Elements of Statistical Learning}, 2nd ed. Springer, 2009.
+\end{thebibliography}
+
+\end{document}
