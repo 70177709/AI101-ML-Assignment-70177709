@@ -75,7 +75,7 @@ To handle the $19.65:1$ class skew without leaking validation or test distributi
     \item \textbf{Text Features ($20{,}000$ dims):} HTML entities/tags are unescaped and stripped, masked URL/email/phone placeholders are mapped to tokens, the five text fields are concatenated, and \texttt{TfidfVectorizer(ngram\_range=(1,2), max\_features=20000, sublinear\_tf=True, min\_df=2)} extracts uni-/bi-grams.
 \end{itemize}
 
-\subsection{Models, Tuning & Threshold Selection}
+\subsection{Models, Tuning \& Threshold Selection}
 We train three models using \texttt{class\_weight='balanced'} (\texttt{random\_state=42}), tuning hyperparameters on validation PR-AUC and selecting the optimal fraud threshold $\tau^*$ maximizing validation F1:
 \begin{itemize}
     \item \textbf{Logistic Regression:} Tuned $C \in \{0.1,0.5,1,2,5,10\}$; selected $C=10.0$ (Val PR-AUC $0.9538$, $\tau^*=0.616$).
@@ -84,7 +84,7 @@ We train three models using \texttt{class\_weight='balanced'} (\texttt{random\_s
 \end{itemize}
 
 \section{Results and Analysis}
-\subsection{Test Evaluation & Pool B Ablation Study}
+\subsection{Test Evaluation \& Pool B Ablation Study}
 Table~\ref{tab:test_models} reports held-out test metrics across all classifiers, and Fig.~\ref{fig:pr_cm} shows the test PR curves and LightGBM confusion matrix ($\text{TN}=2{,}536$, $\text{FP}=16$, $\text{FN}=20$, $\text{TP}=110$). LightGBM led validation PR-AUC ($0.9618$) and test ROC-AUC ($0.9921$), whereas \textbf{Calibrated Linear SVM ($C=2.0$)} generalized best to the test set on PR-AUC ($0.9444$) and F1 ($0.8787$ at $\tau=0.50$; $0.8755$ at $\tau^*=0.399$), followed closely by Logistic Regression ($0.9419$ PR-AUC, $0.8669$ F1). In high-dimensional ($20{,}000$) sparse TF-IDF space, regularized linear margins resist rare-n-gram variance slightly better than deep tree splits ($0.9618 \rightarrow 0.9291$ PR-AUC). Table~\ref{tab:ablation} and Fig.~\ref{fig:ablation}(a) compare the mandatory Pool B ablation configurations for LightGBM on the exact same test split.
 
 \begin{table}[t]

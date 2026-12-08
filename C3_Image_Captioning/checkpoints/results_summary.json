@@ -1,0 +1,490 @@
+{
+  "hyperparams": {
+    "embed_dim": 256,
+    "hidden_dim": 512,
+    "attn_dim": 512,
+    "dropout": 0.4,
+    "batch_size": 64,
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "epochs": 20,
+    "patience": 4,
+    "grad_clip": 5.0,
+    "alpha_c": 1.0
+  },
+  "model1_history": {
+    "train_loss": [
+      4.387148516010374,
+      3.5481940978117334,
+      3.2452937961895585,
+      3.0545711380078084,
+      2.914981631581971,
+      2.809277233030242,
+      2.721242749614756,
+      2.6459470013819777,
+      2.577907686294523,
+      2.5216701996606044,
+      2.4676746412126747,
+      2.4206835466153076,
+      2.3792273256061938,
+      2.3392629737793,
+      2.3032147142170336,
+      2.267706958978161,
+      2.2367706985107616,
+      2.20363233872314,
+      2.1750565398730703,
+      2.147550791057188
+    ],
+    "val_loss": [
+      3.6175505541547945,
+      3.2376393607900114,
+      3.0437968742998343,
+      2.9255368920821176,
+      2.8480617909491817,
+      2.7981665979457806,
+      2.7580760219429115,
+      2.725443076483811,
+      2.7089717056177838,
+      2.6929819946047626,
+      2.6831663922418523,
+      2.666883758351773,
+      2.662161470968512,
+      2.6561433061768738,
+      2.654617886000042,
+      2.6605553083781954,
+      2.653195429451858,
+      2.6587253914603703,
+      2.6591992378234863,
+      2.654014925413494
+    ],
+    "best_val_loss": 2.653195429451858,
+    "best_epoch": 17,
+    "total_train_time_s": 3303.483559370041,
+    "trainable_params": 5640182
+  },
+  "model2_history": {
+    "train_loss": [
+      4.895318835528929,
+      4.044395068561091,
+      3.722313080769358,
+      3.5017743075071874,
+      3.3304429989633784,
+      3.186030799646113,
+      3.0592730929856615,
+      2.9485833538112356,
+      2.849178706150828,
+      2.7574512826354263,
+      2.6720021111624583,
+      2.5970627188936732,
+      2.524586622140555,
+      2.40899162150141
+    ],
+    "val_loss": [
+      3.5615283205539368,
+      3.1951146276691293,
+      3.0092735290527344,
+      2.9084357581561124,
+      2.840178673780417,
+      2.8031212740306612,
+      2.7788914728768264,
+      2.7654835242259352,
+      2.7668770657310002,
+      2.764400627039656,
+      2.7682197697554964,
+      2.781537517716613,
+      2.793226948267297,
+      2.8151584184622465
+    ],
+    "best_val_loss": 2.764400627039656,
+    "best_epoch": 10,
+    "total_train_time_s": 17319.46797323227,
+    "trainable_params": 12197367
+  },
+  "test_results": [
+    {
+      "Model": "Model 1: No Attention",
+      "Decoding": "Greedy",
+      "BLEU-1": 0.6018383300403746,
+      "BLEU-2": 0.4189647070313226,
+      "BLEU-3": 0.28420155610003256,
+      "BLEU-4": 0.19215580896404982,
+      "METEOR": 0.4049707070824871,
+      "CIDEr": 0.46070392168120405,
+      "Distinct-1": 0.036594794261661366,
+      "Distinct-2": 0.10824644549763034,
+      "Avg Len": 10.670027497708524,
+      "Unique Words": 426,
+      "Time (s)": 45.62746000289917
+    },
+    {
+      "Model": "Model 1: No Attention",
+      "Decoding": "Beam (k=3)",
+      "BLEU-1": 0.6433857692487581,
+      "BLEU-2": 0.45756477068423484,
+      "BLEU-3": 0.3188010039248669,
+      "BLEU-4": 0.2189303002156122,
+      "METEOR": 0.417502748393638,
+      "CIDEr": 0.48856367902619896,
+      "Distinct-1": 0.03664672932687743,
+      "Distinct-2": 0.10252065240415166,
+      "Avg Len": 9.654445462878094,
+      "Unique Words": 386,
+      "Time (s)": 109.50402617454529
+    },
+    {
+      "Model": "Model 1: No Attention",
+      "Decoding": "Beam (k=5)",
+      "BLEU-1": 0.6437842124240821,
+      "BLEU-2": 0.4603199254539827,
+      "BLEU-3": 0.3224836828050093,
+      "BLEU-4": 0.22218274720566972,
+      "METEOR": 0.41407856962883993,
+      "CIDEr": 0.4796420214424567,
+      "Distinct-1": 0.03871604938271605,
+      "Distinct-2": 0.10715076378127075,
+      "Avg Len": 9.280476626947754,
+      "Unique Words": 392,
+      "Time (s)": 172.31909704208374
+    },
+    {
+      "Model": "Model 2: Spatial Attention",
+      "Decoding": "Greedy",
+      "BLEU-1": 0.6061157311157311,
+      "BLEU-2": 0.4243147265788128,
+      "BLEU-3": 0.2875248251173,
+      "BLEU-4": 0.19078412612236212,
+      "METEOR": 0.41132191784099065,
+      "CIDEr": 0.46579732169076715,
+      "Distinct-1": 0.03413028413028413,
+      "Distinct-2": 0.11719123696546446,
+      "Avg Len": 10.581118240146655,
+      "Unique Words": 394,
+      "Time (s)": 52.55094289779663
+    },
+    {
+      "Model": "Model 2: Spatial Attention",
+      "Decoding": "Beam (k=3)",
+      "BLEU-1": 0.6559160305343511,
+      "BLEU-2": 0.4749506381732572,
+      "BLEU-3": 0.33540612993681834,
+      "BLEU-4": 0.2316489246825243,
+      "METEOR": 0.4273145040480494,
+      "CIDEr": 0.5161667445403255,
+      "Distinct-1": 0.03482824427480916,
+      "Distinct-2": 0.10597507721802109,
+      "Avg Len": 9.605866177818514,
+      "Unique Words": 365,
+      "Time (s)": 137.05221033096313
+    },
+    {
+      "Model": "Model 2: Spatial Attention",
+      "Decoding": "Beam (k=5)",
+      "BLEU-1": 0.6612021865433826,
+      "BLEU-2": 0.48038535592566833,
+      "BLEU-3": 0.3394403847455949,
+      "BLEU-4": 0.23587130778099633,
+      "METEOR": 0.4226685262675531,
+      "CIDEr": 0.5082493118809552,
+      "Distinct-1": 0.03563183779985948,
+      "Distinct-2": 0.10854373309287646,
+      "Avg Len": 9.13198900091659,
+      "Unique Words": 355,
+      "Time (s)": 213.09235215187073
+    }
+  ],
+  "selected_examples": [
+    {
+      "image": "3474999131_788cbf253f.jpg",
+      "tag": "Good Prediction",
+      "refs": [
+        "A black dog is jumping over a multicolored barrier .",
+        "A black dog jumping over an obstacle .",
+        "a black dog jumping over a yellow pole in an obstacle course",
+        "A dog is jumping over a hurdle .",
+        "Black dog jumping bar in obstacle course"
+      ],
+      "m1_greedy": "a dog jumping over a hurdle",
+      "m1_beam3": "a dog jumping over a hurdle",
+      "m2_greedy": "a dog is jumping over a hurdle",
+      "m2_beam3": "a dog is jumping over a hurdle",
+      "m2_beam5": "a dog is jumping over a hurdle"
+    },
+    {
+      "image": "3618932839_acd7d2c2ea.jpg",
+      "tag": "Good Prediction",
+      "refs": [
+        "A black and white dog jumping over a hurdle .",
+        "A dog jumps over a hurdle while a person runs beside it .",
+        "A dog leaps over a hurdle , followed by its trainer .",
+        "A woman in blue running next to a black and white dog as it jumps over an obstacle .",
+        "The dog attempts to leap over the post ."
+      ],
+      "m1_greedy": "a man and a dog jumping over a fence",
+      "m1_beam3": "a black and white dog jumps over a hurdle",
+      "m2_greedy": "a man and a black dog jumping over a pole",
+      "m2_beam3": "a black and white dog jumps over a hurdle",
+      "m2_beam5": "a black and white dog jumps over a hurdle"
+    },
+    {
+      "image": "2339946012_06bd480ab8.jpg",
+      "tag": "Good Prediction",
+      "refs": [
+        "A brown dog is swimming in the water .",
+        "A brown dog swimming for a stick in the water .",
+        "A dog swims in the water .",
+        "A dog swims toward a stick",
+        "The large brown dog is paddling in the water ."
+      ],
+      "m1_greedy": "a dog is swimming in the water",
+      "m1_beam3": "a dog swimming in the water",
+      "m2_greedy": "a dog is swimming in the water",
+      "m2_beam3": "a dog is swimming in the water",
+      "m2_beam5": "a dog is swimming in the water"
+    },
+    {
+      "image": "3347500603_13670ee6bf.jpg",
+      "tag": "Failure Case",
+      "refs": [
+        "Two asian men walking down the street holding red bags .",
+        "Two Asian men walking with red bags",
+        "Two men are carrying red bags on the street beside a white metal fence .",
+        "Two men walking by a fence holding red shopping bags .",
+        "Two men walk together outdoors carrying red bags from a store ."
+      ],
+      "m1_greedy": "a woman in a pink jacket is walking past a <unk>",
+      "m1_beam3": "a woman in a pink jacket is walking on a sidewalk",
+      "m2_greedy": "a woman in a black shirt is playing with a little girl in a red <unk>",
+      "m2_beam3": "a girl in a pink shirt is playing with a little girl",
+      "m2_beam5": "a girl in a pink shirt is playing with a little girl"
+    },
+    {
+      "image": "530888330_a18343e38d.jpg",
+      "tag": "Failure Case",
+      "refs": [
+        "A shadowy male looking at the far away hills .",
+        "A silhouette of a man over a mountaintop .",
+        "A silhouette of a man overlooking a large valley .",
+        "Silhouette of man in front of mountain landscape",
+        "The man is in silhouette while the mountain landscape is visible ."
+      ],
+      "m1_greedy": "a man is standing on a mountaintop",
+      "m1_beam3": "a man stands on a mountaintop",
+      "m2_greedy": "a person in a red jacket and a backpack stands on a mountain",
+      "m2_beam3": "two people are standing on a mountain",
+      "m2_beam5": "two people are looking at the view"
+    },
+    {
+      "image": "3613005134_bb7f304da1.jpg",
+      "tag": "Failure Case",
+      "refs": [
+        "An opposing wrestler is jumping off the top ropes onto another wrestler .",
+        "A wrestler is jumping off of the ring to hit his competitor .",
+        "A wrestler is ready to jump on another wrestler outside the ring .",
+        "One professional wrestler leaps onto another outside the ring .",
+        "Two men are wrestling ."
+      ],
+      "m1_greedy": "a man in a wetsuit is jumping into the air",
+      "m1_beam3": "a man in a wetsuit is jumping into the air",
+      "m2_greedy": "a man in a black shirt is doing a trick in a skate park",
+      "m2_beam3": "a shirtless man in black shorts is doing a trick",
+      "m2_beam5": "a shirtless man in black shorts is doing a trick"
+    }
+  ],
+  "failure_pool": [
+    {
+      "image": "3242007318_01e82171aa.jpg",
+      "refs": [
+        "Two Asian girls are standing outside a red brick building",
+        "Two asian ladies posing for a picture .",
+        "Two women standing in front of a large brick building .",
+        "Two women stop to have their picture taken outside the chocolate factory .",
+        "Two young ladies pose outside of a brick building and smile for the camera ."
+      ],
+      "m1_greedy": "a man and a woman are standing on a sidewalk",
+      "m2_greedy": "a man and a woman are standing on a sidewalk",
+      "m2_beam3": "a man and a woman standing on a sidewalk"
+    },
+    {
+      "image": "1389264266_8170bc1c54.jpg",
+      "refs": [
+        "A girl with pink streaked hair and fur uggs looks back while the girl walking next to her looks at her .",
+        "Two girls facing each other one has a skull face bag wearing a red and black shirt , the other is wearing a beaded belt .",
+        "Two girls walking down the street .",
+        "Two girls wearing goth trendy clothing while one looks back at the camera .",
+        "Two young girls wearing goth clothes ."
+      ],
+      "m1_greedy": "two women in black outfits are walking in a park",
+      "m2_greedy": "two people are standing in front of a tree",
+      "m2_beam3": "two people are standing outside"
+    },
+    {
+      "image": "3716277216_c04002be81.jpg",
+      "refs": [
+        "Three african american women are dressed in bright orange and brown dresses and head scarves .",
+        "three African women in traditional orange costume are gathered in front of a yellow curtain .",
+        "Three women are dressed in African clothes , and two of them are putting on make-up .",
+        "Three women wearing traditional apparel make the final touches on their clothing .",
+        "Women are putting their robes and headdresses on ."
+      ],
+      "m1_greedy": "a group of people dressed in colorful clothing and <unk>",
+      "m2_greedy": "three men in <unk> clothing and <unk> <unk>",
+      "m2_beam3": "a man in a <unk> costume and a woman wearing a <unk> costume"
+    },
+    {
+      "image": "219730733_6a55382dd2.jpg",
+      "refs": [
+        "A man is helping a young girl off a ride at an amusement park .",
+        "A man is holding a young child 's hand at a fair .",
+        "A man taking a child on a ride at a fair .",
+        "An amusement park .",
+        "The man in shorts holds the girl 's hand as he leads her along the fence ."
+      ],
+      "m1_greedy": "a man and a woman are riding on a bicycle",
+      "m2_greedy": "a woman in a blue shirt and a blue helmet is walking down a <unk> with a <unk> in the background",
+      "m2_beam3": "a group of people are standing in a city"
+    },
+    {
+      "image": "3513265399_a32e8cfd18.jpg",
+      "refs": [
+        "A baseball player slides home in a non professional baseball game in an HDR photograph .",
+        "A child is sliding into home plate and the catcher is waiting .",
+        "A player is sliding into home plate with the catcher guarding it .",
+        "A runner is sliding into home while the cathcer covers the plate in a softball game .",
+        "A woman slides into home while the catcher tries to block ."
+      ],
+      "m1_greedy": "a group of people are riding a dirt bike in a race",
+      "m2_greedy": "a group of people are riding a dirt bike on a dirt track",
+      "m2_beam3": "a group of people are riding a dirt bike on a dirt track"
+    },
+    {
+      "image": "3030962048_f71948226c.jpg",
+      "refs": [
+        "An elderly indian lady is wearing an orange headscarf and bangles .",
+        "an elderly woman smiles for the camera .",
+        "A smiling old woman in India is covered by a safron shawl .",
+        "A woman wearing an orange scarf smiles and looks at the camera .",
+        "Old woman missing teeth stands with metal object in hand ."
+      ],
+      "m1_greedy": "a man in a blue shirt is sitting on a cellphone",
+      "m2_greedy": "a woman with a <unk> <unk> <unk> his head",
+      "m2_beam3": "a man with a <unk> <unk> <unk> his head"
+    },
+    {
+      "image": "3703413486_3c682732a0.jpg",
+      "refs": [
+        "A boy sticks an aligator puppet out of a camper van window .",
+        "Two boys looking out the window of an RV .",
+        "Two boys peer out the window of a RV while one holds a stuffed toy .",
+        "Two children peek out the window of an RV with a pet snake .",
+        "Two young boys lean out the window of a white RV with their stuffed toy snake ."
+      ],
+      "m1_greedy": "a man in a black shirt is standing in front of a white car",
+      "m2_greedy": "a man in a blue shirt is standing in a blue and white and a blue truck with a red and white dog in a blue and white",
+      "m2_beam3": "a man in a blue shirt is standing on a <unk> with a blue and white dog is standing in a blue truck"
+    },
+    {
+      "image": "3613005134_bb7f304da1.jpg",
+      "refs": [
+        "An opposing wrestler is jumping off the top ropes onto another wrestler .",
+        "A wrestler is jumping off of the ring to hit his competitor .",
+        "A wrestler is ready to jump on another wrestler outside the ring .",
+        "One professional wrestler leaps onto another outside the ring .",
+        "Two men are wrestling ."
+      ],
+      "m1_greedy": "a man in a wetsuit is jumping into the air",
+      "m2_greedy": "a man in a black shirt is doing a trick in a skate park",
+      "m2_beam3": "a shirtless man in black shorts is doing a trick"
+    },
+    {
+      "image": "1303727066_23d0f6ed43.jpg",
+      "refs": [
+        "A dark haired bearded man wearing a turquoise shirt with a yellow peace sign on it .",
+        "A man wearing a peace sign on his shirt smiles .",
+        "A man with a peace sign shirt stops to look at something .",
+        "A smiling bearded man wears a shirt with an orange peace sign",
+        "The T-shirt worn by the man has a bright orange peace symbol on the back ."
+      ],
+      "m1_greedy": "a woman in a blue shirt is holding a crowd of people",
+      "m2_greedy": "a man in a blue shirt is walking in front of a crowd",
+      "m2_beam3": "a group of people are standing in front of people"
+    },
+    {
+      "image": "617038406_4092ee91dd.jpg",
+      "refs": [
+        "A group of people gathering around a bag of groceries .",
+        "Children look at a statue of a woman carrying a grocery bag .",
+        "Children standing next to the statue of an old woman holding full paper bags .",
+        "Kids looking in an old woman 's grocery paper bag .",
+        "The woman is holding a grocery bag as several children look into it ."
+      ],
+      "m1_greedy": "a man and a woman are standing next to a woman in a red shirt",
+      "m2_greedy": "two women are talking on a sidewalk",
+      "m2_beam3": "two women are talking on the street"
+    },
+    {
+      "image": "2557972410_6925fe695c.jpg",
+      "refs": [
+        "A goalie is guarding the goal .",
+        "Kids in helmets play hockey outside .",
+        "Several players playing a game of hockey outside on the road .",
+        "Some children play hockey outside .",
+        "Two children play street hockey in front of a goal ."
+      ],
+      "m1_greedy": "a boy in a helmet riding a bike",
+      "m2_greedy": "a boy wearing a helmet riding a bike",
+      "m2_beam3": "a young boy wearing a helmet riding a bike"
+    },
+    {
+      "image": "530888330_a18343e38d.jpg",
+      "refs": [
+        "A shadowy male looking at the far away hills .",
+        "A silhouette of a man over a mountaintop .",
+        "A silhouette of a man overlooking a large valley .",
+        "Silhouette of man in front of mountain landscape",
+        "The man is in silhouette while the mountain landscape is visible ."
+      ],
+      "m1_greedy": "a man is standing on a mountaintop",
+      "m2_greedy": "a person in a red jacket and a backpack stands on a mountain",
+      "m2_beam3": "two people are standing on a mountain"
+    },
+    {
+      "image": "3217291172_10ef70af88.jpg",
+      "refs": [
+        "two african-Americans stand in front of the building .",
+        "Two black males are posing for a picture with winter clothes on .",
+        "Two men are posing for a picture .",
+        "Two men are standing together in front of a white brick building .",
+        "Two men with glasses stand outside a stone building in the cold ."
+      ],
+      "m1_greedy": "a man in a blue coat and a man in a blue jacket is standing next to a man in a blue jacket",
+      "m2_greedy": "a man in a blue jacket and a man is standing next to a woman in a blue jacket",
+      "m2_beam3": "a man in a blue coat is talking to a man in a blue jacket"
+    },
+    {
+      "image": "3079787482_0757e9d167.jpg",
+      "refs": [
+        "A little girl hugs another little girl .",
+        "A young child is being held by another child looking straight at us .",
+        "Two toddlers posing for the camera .",
+        "Two young children holding each other and posing .",
+        "Two young girls hug ."
+      ],
+      "m1_greedy": "a baby with a blue shirt and a blue shirt is holding a <unk>",
+      "m2_greedy": "a baby with a baby in a blue shirt is smiling",
+      "m2_beam3": "a baby with a baby in a blue shirt"
+    },
+    {
+      "image": "3347500603_13670ee6bf.jpg",
+      "refs": [
+        "Two asian men walking down the street holding red bags .",
+        "Two Asian men walking with red bags",
+        "Two men are carrying red bags on the street beside a white metal fence .",
+        "Two men walking by a fence holding red shopping bags .",
+        "Two men walk together outdoors carrying red bags from a store ."
+      ],
+      "m1_greedy": "a woman in a pink jacket is walking past a <unk>",
+      "m2_greedy": "a woman in a black shirt is playing with a little girl in a red <unk>",
+      "m2_beam3": "a girl in a pink shirt is playing with a little girl"
+    }
+  ]
+}

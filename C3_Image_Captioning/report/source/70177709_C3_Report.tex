@@ -32,7 +32,7 @@ Instructor: Dr. Muhammad Awais, AI Architect \quad|\quad \href{https://github.co
 \maketitle
 
 \begin{abstract}
-We investigate zero-leakage neural image captioning on the \textbf{Flickr8k} benchmark ($8{,}091$ images $\times$ $5$ human captions $= 40{,}455$ pairs). Grouping strictly by \textbf{unique image ID} (\texttt{RANDOM\_SEED=42}) yields $6{,}000$ train ($30{,}000$ captions), $1{,}000$ validation ($5{,}000$), and $1{,}091$ test ($5{,}455$) images with zero cross-split image overlap. Building a \texttt{min\_freq=5} vocabulary exclusively on training captions yields $2{,}550$ tokens ($97.46\%$ train token coverage; $3.02\%$ test OOV rate). Using frozen \texttt{ResNet-50} representations, we compare a global-vector \textbf{CNN+LSTM (No Attention)} decoder against a \textbf{CNN+LSTM with Soft Spatial Attention} (\emph{Show, Attend and Tell} over $7\times 7\times 2048$ grids) under \textbf{Greedy} and \textbf{Beam Search} ($k=3, 5$). On the held-out test set, Model~1 achieves BLEU-4 \texttt{TBD\_FROM\_COLAB} / METEOR \texttt{TBD\_FROM\_COLAB} (Greedy) vs.\ \texttt{TBD\_FROM\_COLAB} / \texttt{TBD\_FROM\_COLAB} (Beam), while Model~2 achieves BLEU-4 \texttt{TBD\_FROM\_COLAB}, METEOR \texttt{TBD\_FROM\_COLAB}, and CIDEr \texttt{TBD\_FROM\_COLAB}.
+We investigate zero-leakage neural image captioning on the \textbf{Flickr8k} benchmark ($8{,}091$ images $\times$ $5$ human captions $= 40{,}455$ pairs). Grouping strictly by \textbf{unique image ID} (\texttt{RANDOM\_SEED=42}) yields $6{,}000$ train ($30{,}000$ captions), $1{,}000$ validation ($5{,}000$), and $1{,}091$ test ($5{,}455$) images with zero cross-split image overlap. Building a \texttt{min\_freq=5} vocabulary exclusively on training captions yields $2{,}550$ tokens ($97.46\%$ train token coverage; $3.02\%$ test OOV rate). Using frozen \texttt{ResNet-50} representations, we compare a global-vector \textbf{CNN+LSTM (No Attention)} decoder against a \textbf{CNN+LSTM with Soft Spatial Attention} (\emph{Show, Attend and Tell} over $7\times 7\times 2048$ grids) under \textbf{Greedy} and \textbf{Beam Search} ($k=3, 5$). On the held-out $1{,}091$-image test set, Model~1 achieves BLEU-4 $0.1922$ / METEOR $0.4050$ (Greedy) vs.\ $0.2222$ / $0.4141$ (Beam-5), while Model~2 outperforms across beam decoding with BLEU-4 $0.2316$, METEOR $0.4273$, and CIDEr-D $0.5162$ (Beam-3), reaching $0.2359$ BLEU-4 at Beam-5.
 \end{abstract}
 
 \section{Introduction}
@@ -50,7 +50,7 @@ We use \textbf{Flickr8k} (\texttt{adityajn105/flickr8k}, License: \texttt{CC0-1.
 Exploratory analysis (Fig.~\ref{fig:eda}) across the $40{,}455$ tokenized captions reveals concise syntactic structure alongside a heavy lexical long tail:
 \begin{itemize}
     \item \textbf{Caption Lengths:} Min $1$, median $10$, mean $10.81 \pm 3.77$, $90$th pct $16$, $95$th pct $18$, $99$th pct $22$, and max $36$ word tokens (\texttt{MAX\_CAP\_LEN=38} with \texttt{<start>}/\texttt{<end>}).
-    \item \textbf{Train-Only Vocabulary & Long Tail:} Across the $6{,}000$ training images ($324{,}248$ total tokens), there are $7{,}427$ unique word types (vs.\ $8{,}441$ full-corpus). Of these, \textbf{$4{,}881$ types ($65.72\%$)} appear $<5$ times---including $2{,}902$ singletons (\texttt{freq=1}). Pruning at \texttt{min\_freq=5} retains $2{,}546$ words plus $4$ specials (\texttt{<pad>}, \texttt{<start>}, \texttt{<end>}, \texttt{<unk>}) for a \textbf{$2{,}550$-token vocabulary} covering \textbf{$97.46\%$} of training tokens ($3.05\%$ val OOV, $3.02\%$ test OOV).
+    \item \textbf{Train-Only Vocabulary \& Long Tail:} Across the $6{,}000$ training images ($324{,}248$ total tokens), there are $7{,}427$ unique word types (vs.\ $8{,}441$ full-corpus). Of these, \textbf{$4{,}881$ types ($65.72\%$)} appear $<5$ times---including $2{,}902$ singletons (\texttt{freq=1}). Pruning at \texttt{min\_freq=5} retains $2{,}546$ words plus $4$ specials (\texttt{<pad>}, \texttt{<start>}, \texttt{<end>}, \texttt{<unk>}) for a \textbf{$2{,}550$-token vocabulary} covering \textbf{$97.46\%$} of training tokens ($3.05\%$ val OOV, $3.02\%$ test OOV).
 \end{itemize}
 
 \begin{figure}[t]
@@ -61,15 +61,15 @@ Exploratory analysis (Fig.~\ref{fig:eda}) across the $40{,}455$ tokenized captio
 \end{figure}
 
 \section{Methodology}
-\subsection{Frozen ResNet-50 Encoder & Decoder Architectures}
-Images are resized to $224\times 224$ and ImageNet-normalized through a frozen \texttt{ResNet-50} (\texttt{IMAGENET1K\_V2}, classification head removed) \cite{he}:
+\subsection{Frozen ResNet-50 Encoder \& Decoder Architectures}
+Images are resized to $224\times 224$ and ImageNet-normalized through a frozen \texttt{ResNet-50} (\texttt{IMAGENET1K\_V2}, classification head removed) \cite{he} (feature extraction: $1{,}015.1$~s for $8{,}091$ images into RAM, $1.57$~GiB):
 \begin{itemize}
-    \item \textbf{Model 1 (CNN+LSTM, No Attention):} Extracts the global $2048$-d \texttt{avgpool} vector, applies \texttt{LayerNorm}, and projects it via linear+\texttt{Tanh} layers to initialize $(\mathbf{h}_0, \mathbf{c}_0)$ of a $1$-layer LSTM (\texttt{embed=256}, \texttt{hidden=512}, \texttt{dropout=0.4}).
-    \item \textbf{Model 2 (Spatial Attention --- \emph{Show, Attend and Tell} \cite{xu}):} Extracts the $7\times 7\times 2048$ (\texttt{49}$\times 2048$) \texttt{layer4} grid. At step $t$, additive Bahdanau attention (\texttt{attn\_dim=512}) scores all $49$ regions against $\mathbf{h}_{t-1}$, producing spatial weights $\alpha_t \in \Delta^{49}$ and gated context $\hat{\mathbf{z}}_t = \sigma(W_\beta \mathbf{h}_{t-1})\odot \sum_{i=1}^{49}\alpha_{t,i}\mathbf{a}_i$ concatenated with word embedding $\mathbf{e}(w_{t-1})$ into an \texttt{LSTMCell}, trained with doubly-stochastic attention regularization ($\lambda_\alpha=1.0$).
+    \item \textbf{Model 1 (CNN+LSTM, No Attention, $5{,}640{,}182$ params):} Extracts the global $2048$-d \texttt{avgpool} vector, applies \texttt{LayerNorm}, and projects it via linear+\texttt{Tanh} layers to initialize $(\mathbf{h}_0, \mathbf{c}_0)$ of a $1$-layer LSTM (\texttt{embed=256}, \texttt{hidden=512}, \texttt{dropout=0.4}).
+    \item \textbf{Model 2 (Spatial Attention --- \emph{Show, Attend and Tell} \cite{xu}, $12{,}197{,}367$ params):} Extracts the $7\times 7\times 2048$ (\texttt{49}$\times 2048$) \texttt{layer4} grid. At step $t$, additive Bahdanau attention (\texttt{attn\_dim=512}) scores all $49$ regions against $\mathbf{h}_{t-1}$, producing spatial weights $\alpha_t \in \Delta^{49}$ and gated context $\hat{\mathbf{z}}_t = \sigma(W_\beta \mathbf{h}_{t-1})\odot \sum_{i=1}^{49}\alpha_{t,i}\mathbf{a}_i$ concatenated with word embedding $\mathbf{e}(w_{t-1})$ into an \texttt{LSTMCell}, trained with doubly-stochastic attention regularization ($\lambda_\alpha=1.0$).
 \end{itemize}
 
-\subsection{Training Protocol & Decoding Ablation}
-Both models train on the exact same split using \texttt{AdamW} (\texttt{lr=3e-4}, \texttt{weight\_decay=1e-4}), \texttt{ReduceLROnPlateau} (\texttt{factor=0.5}, \texttt{patience=2}), \texttt{batch\_size=64}, gradient clipping ($5.0$), and early stopping (\texttt{patience=4}) on validation Cross-Entropy loss (\texttt{max 20} epochs; GPU runtime: \texttt{TBD\_FROM\_COLAB}). At inference, we compare \textbf{Greedy} decoding against length-normalized \textbf{Beam Search} ($k=3, 5$, $\gamma=0.7$).
+\subsection{Training Protocol \& Decoding Ablation}
+Both models train on the exact same split using \texttt{AdamW} (\texttt{lr=3e-4}, \texttt{weight\_decay=1e-4}), \texttt{ReduceLROnPlateau} (\texttt{factor=0.5}, \texttt{patience=2}), \texttt{batch\_size=64}, gradient clipping ($5.0$), and early stopping (\texttt{patience=4}) on validation Cross-Entropy loss (\texttt{max 20} epochs). Executed locally on CPU, Model~1 trained for $20$ epochs ($3{,}303.5$~s, best Val CE $2.6532$ at epoch $17$) and Model~2 early-stopped at epoch $14$ ($17{,}319.5$~s, best Val CE $2.7644$ at epoch $10$). At inference, we compare \textbf{Greedy} decoding against length-normalized \textbf{Beam Search} ($k=3, 5$, $\gamma=0.7$).
 
 \section{Results and Analysis}
 \subsection{Quantitative Comparison}
@@ -80,65 +80,55 @@ Table~\ref{tab:results} summarizes held-out test scores ($1{,}091$ images), and 
 \caption{Held-Out Test Evaluation ($N=1{,}091$ Images, 5 Refs/Image)}
 \label{tab:results}
 \scriptsize
-\setlength{\tabcolsep}{2.4pt}
+\setlength{\tabcolsep}{2.2pt}
 \begin{tabular}{@{}llccccccc@{}}
 \toprule
 \textbf{Model} & \textbf{Decode} & \textbf{B-1} & \textbf{B-2} & \textbf{B-3} & \textbf{B-4} & \textbf{METEOR} & \textbf{CIDEr} & \textbf{Dist-2} \\
 \midrule
-M1: No Attn & Greedy & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
-M1: No Attn & Beam-3 & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
-M1: No Attn & Beam-5 & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
-M2: Spatial & Greedy & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
-M2: Spatial & Beam-3 & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
-M2: Spatial & Beam-5 & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
+M1: No Attn & Greedy & 0.6018 & 0.4190 & 0.2842 & 0.1922 & 0.4050 & 0.4607 & 0.1082 \\
+M1: No Attn & Beam-3 & 0.6434 & 0.4576 & 0.3188 & 0.2189 & 0.4175 & 0.4886 & 0.1025 \\
+M1: No Attn & Beam-5 & 0.6438 & 0.4603 & 0.3225 & 0.2222 & 0.4141 & 0.4796 & 0.1072 \\
+M2: Spatial & Greedy & 0.6061 & 0.4243 & 0.2875 & 0.1908 & 0.4113 & 0.4658 & \textbf{0.1172} \\
+M2: Spatial & Beam-3 & 0.6559 & 0.4750 & 0.3354 & 0.2316 & \textbf{0.4273} & \textbf{0.5162} & 0.1060 \\
+M2: Spatial & Beam-5 & \textbf{0.6612} & \textbf{0.4804} & \textbf{0.3394} & \textbf{0.2359} & 0.4227 & 0.5082 & 0.1085 \\
 \bottomrule
 \end{tabular}
-\vspace{1pt}
-\\{\tiny Note: \texttt{TBD} = \texttt{TBD\_FROM\_COLAB} pending Google Colab T4 GPU execution.}
 \end{table}
 
 \begin{figure}[t]
 \centering
-\IfFileExists{../../figures/results_metrics_and_samples.png}{%
-  \includegraphics[width=\linewidth]{results_metrics_and_samples.png}%
-}{%
-  \fbox{\parbox{0.94\linewidth}{\centering\vspace{0.8em}\scriptsize\textbf{TBD\_FROM\_COLAB:} Execute \texttt{C3\_notebook.ipynb} on Colab T4 GPU to generate \texttt{results\_metrics\_and\_samples.png}.\vspace{0.8em}}}%
-}
+\includegraphics[width=\linewidth]{results_metrics_and_samples.png}
 \caption{Test BLEU-1..4, METEOR, CIDEr-D, and $6$ test predictions vs.\ human references.}
 \label{fig:results}
 \end{figure}
 
 \begin{figure}[t]
 \centering
-\IfFileExists{../../figures/spatial_attention_overlay.png}{%
-  \includegraphics[width=\linewidth]{spatial_attention_overlay.png}%
-}{%
-  \fbox{\parbox{0.94\linewidth}{\centering\vspace{0.8em}\scriptsize\textbf{TBD\_FROM\_COLAB:} Execute \texttt{C3\_notebook.ipynb} on Colab T4 GPU to generate \texttt{spatial\_attention\_overlay.png}.\vspace{0.8em}}}%
-}
+\includegraphics[width=\linewidth]{spatial_attention_overlay.png}
 \caption{Model~2 step-by-step $7\times 7$ spatial attention heatmaps overlaid per generated word.}
 \label{fig:attn}
 \end{figure}
 
 \subsection{Instructor Analysis Questions}
 \textbf{1) Does spatial attention improve BLEU and METEOR, and do attention heatmaps focus on relevant objects?}
-Pending exact GPU scores (\texttt{TBD\_FROM\_COLAB} for $\Delta$BLEU-4 and $\Delta$METEOR), spatial attention provides dynamic region-level grounding over $49$ grid cells rather than compressing the entire scene into a single static $2048$-d vector. In Model~2, doubly-stochastic regularization encourages $\alpha_t$ to shift smoothly from foreground subjects (e.g., \emph{dog}, \emph{child}) to background context (\emph{grass}, \emph{water}) as corresponding nouns and prepositions are decoded (Fig.~\ref{fig:attn}).
+Yes. Under Beam-3, Model~2 (Spatial Attention) improves over Model~1 (No Attention) across all primary metrics: $+0.0127$ BLEU-4 ($0.2189 \rightarrow 0.2316$), $+0.0098$ METEOR ($0.4175 \rightarrow 0.4273$), and $+0.0276$ CIDEr-D ($0.4886 \rightarrow 0.5162$); Beam-5 lifts BLEU-4 further to $0.2359$ ($+0.0137$ over Model~1 Beam-5). In Fig.~\ref{fig:attn}, Model~2's $7\times 7$ attention weights localize directly onto the jumping black dog in \texttt{3474999131\_788cbf253f.jpg} (\emph{``a dog is jumping over a hurdle''}) and shift cleanly onto the foreground dog and red hurdle bar in \texttt{3618932839\_acd7d2c2ea.jpg} (\emph{``a black and white dog jumps over a hurdle''}).
 
 \textbf{2) Does beam search improve scores over greedy decoding, or produce more generic captions?}
-Measured across $k \in \{3, 5\}$ vs.\ Greedy (\texttt{TBD\_FROM\_COLAB} for BLEU/METEOR/Distinct-2 deltas), beam search raises global sequence log-likelihood and typically improves BLEU-$1..4$ by avoiding greedy local traps; however, higher beam widths reduce \texttt{Distinct-2} and unique vocabulary usage because maximizing joint sequence probability favors frequent, safe template phrasings (e.g., \emph{``a dog running in the grass''}) over specific rare details.
+Beam search substantially improves n-gram overlap over Greedy: for Model~2, BLEU-4 rises from $0.1908$ (Greedy) to $0.2316$ ($k=3$) and $0.2359$ ($k=5$), while CIDEr-D peaks at $0.5162$ ($k=3$). However, lexical diversity drops as beam width grows: Model~2's \texttt{Distinct-2} decreases from $0.1172$ (Greedy) to $0.1060$ ($k=3$) and $0.1085$ ($k=5$), unique vocabulary shrinks from $394$ words (Greedy) to $365$ ($k=3$) and $355$ ($k=5$) (Model~1: $426 \rightarrow 386 / 392$), and mean caption length shortens from $10.58$ to $9.13$ words---confirming that beam search favors shorter, safer, high-probability templates.
 
 \textbf{3) Three failure cases and root causes:}
-Colab test-set image IDs will populate \texttt{TBD\_FROM\_COLAB}, illustrating three recurring failure mechanisms:
+Inspecting the test predictions and failure pool in \texttt{results\_summary.json} reveals three concrete error modes:
 \begin{itemize}
-    \item \textbf{Wrong Object (\texttt{TBD\_FROM\_COLAB}):} Frozen ImageNet features conflate visually similar textures or rare long-tail objects (\texttt{freq < 5}, $65.72\%$ of types pruned to \texttt{<unk>}) with dominant training classes.
-    \item \textbf{Wrong Count (\texttt{TBD\_FROM\_COLAB}):} Global/coarse $7\times 7$ pooling lacks explicit instance-counting supervision, causing frequent \emph{``two''}/\emph{``three''} errors on overlapping crowds.
-    \item \textbf{Hallucinated Action (\texttt{TBD\_FROM\_COLAB}):} Strong LSTM co-occurrence priors (e.g., \emph{dog} $\rightarrow$ \emph{running}, \emph{man} $\rightarrow$ \emph{walking}) override ambiguous static poses.
+    \item \textbf{Wrong Object (\texttt{3613005134\_bb7f304da1.jpg}):} Against reference \emph{``An opposing wrestler is jumping off the top ropes onto another wrestler,''} Model~1 predicts \emph{``a man in a wetsuit is jumping into the air''} and Model~2 predicts \emph{``a shirtless man in black shorts is doing a trick.''} Rare wrestling contexts (pruned at \texttt{freq<5}) conflate shirtless athletes with surfing/skate priors.
+    \item \textbf{Wrong Count (\texttt{530888330\_a18343e38d.jpg} \& \texttt{3347500603\_13670ee6bf.jpg}):} On \texttt{530888330\_a18343e38d.jpg} (single silhouetted man), Model~2 Beam-3 predicts \emph{``two people are standing on a mountain''}; conversely, on \texttt{3347500603\_13670ee6bf.jpg} (two men carrying red bags), Model~1 predicts \emph{``a woman in a pink jacket...''} because coarse $7\times 7$ pooling lacks explicit instance counting.
+    \item \textbf{Hallucinated Action (\texttt{3513265399\_a32e8cfd18.jpg}):} On a baseball player sliding into home plate, both Model~1 and Model~2 hallucinate \emph{``a group of people are riding a dirt bike on a dirt track,''} as dirt-and-helmet visual cues trigger dominant LSTM co-occurrence priors.
 \end{itemize}
 
 \section{Conclusion}
-We built a zero-leakage Flickr8k image captioning pipeline enforcing a strict image-level $6{,}000/1{,}000/1{,}091$ split and a train-only $2{,}550$-token vocabulary. Comparing global-init CNN+LSTM against \emph{Show, Attend and Tell} spatial attention across Greedy and Beam Search ($k=3, 5$) isolates the value of spatial grounding versus generic language priors. Future work should adopt ViT/CLIP patch tokens with Transformer decoders and CIDEr self-critical sequence training.
+We built a zero-leakage Flickr8k image captioning pipeline enforcing a strict image-level $6{,}000/1{,}000/1{,}091$ split and a train-only $2{,}550$-token vocabulary. Spatial attention improved Model~2 Beam-3/5 scores up to $0.2359$ BLEU-4, $0.4273$ METEOR, and $0.5162$ CIDEr-D while localizing visual subjects, whereas beam search traded lexical diversity ($394 \rightarrow 355$ unique words) for safer templates. Future work should adopt ViT/CLIP patch tokens with Transformer decoders and CIDEr self-critical sequence training.
 
 \section*{AI Use Disclosure}
-I used \textbf{Google Antigravity} for repository scaffolding, PyTorch/Colab pipeline code, EDA plotting, and LaTeX formatting. Local split assertions, EDA statistics, vocabulary counts, and figure generation were executed and verified directly; GPU training cells are staged for one-click Colab T4 execution (\texttt{TBD\_FROM\_COLAB}). See \texttt{AI\_DISCLOSURE.md} in the repository root.
+I used \textbf{Google Antigravity} for repository scaffolding, PyTorch pipeline code, EDA plotting, and LaTeX formatting. All data splits, vocabulary counts, ResNet-50 extraction, Model~1/2 training, decoding evaluations, and figures in \texttt{C3\_notebook.ipynb} were executed end-to-end and verified directly against \texttt{results\_summary.json}. See \texttt{AI\_DISCLOSURE.md} in the repository root.
 
 \begin{thebibliography}{6}
 \bibitem{hodosh} M.~Hodosh, P.~Young, and J.~Hockenmaier, ``Framing image description as a ranking task: Data, models and evaluation metrics,'' \textit{J. Artif. Intell. Res.}, vol.~47, pp.~853--899, 2013.

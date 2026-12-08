@@ -32,7 +32,7 @@ Instructor: Dr. Muhammad Awais, AI Architect \quad|\quad \href{https://github.co
 \maketitle
 
 \begin{abstract}
-We investigate abstractive news summarization on CNN/DailyMail (\texttt{abisee/cnn\_dailymail}, v3.0.0) under a strict zero-leakage protocol (\texttt{seed=42}; $20{,}000$ train / $2{,}000$ validation / $2{,}500$ held-out test). Exploratory analysis on the training split reveals a $14.91\times$ mean compression ratio ($694.87$ article words vs.\ $51.68$ summary words) and substantial human paraphrasing ($51.42\%$ novel bigrams, $71.09\%$ novel trigrams), while a $512$-token input cap truncates $85.52\%$ of \texttt{t5-small} articles ($49.95\%$ of tokens) and $80.18\%$ of \texttt{facebook/bart-base} articles ($44.34\%$ of tokens). On the $2{,}500$-article test set, the extractive \textbf{Lead-3} baseline achieves \textbf{ROUGE-1 $=40.41$}, \textbf{ROUGE-2 $=17.70$}, and \textbf{ROUGE-L $=25.07$} (\texttt{ROUGE-Lsum $=36.63$}, $76.39$ words, $0.00\%$ novel bigrams). We fine-tune \texttt{t5-small} and \texttt{facebook/bart-base} (\texttt{num\_beams=4}, \texttt{no\_repeat\_ngram\_size=3}) and ablate greedy vs.\ beam vs.\ length-penalized decoding on Google Colab T4 GPU (neural metrics marked \texttt{TBD\_FROM\_COLAB} pending T4 execution).
+We investigate abstractive news summarization on CNN/DailyMail (\texttt{abisee/cnn\_dailymail}, v3.0.0) under a strict zero-leakage protocol (\texttt{seed=42}; $20{,}000$ train / $2{,}000$ validation / $2{,}500$ held-out test). Exploratory analysis on the training split reveals a $14.91\times$ mean compression ratio ($694.87$ article words vs.\ $51.68$ summary words) and substantial human paraphrasing ($51.42\%$ novel bigrams, $71.09\%$ novel trigrams), while a $512$-token input cap truncates $85.52\%$ of \texttt{t5-small} articles ($49.95\%$ of tokens) and $80.18\%$ of \texttt{facebook/bart-base} articles ($44.34\%$ of tokens). On the $2{,}500$-article test set, the extractive \textbf{Lead-3} baseline achieves \textbf{ROUGE-1 $=40.41$}, \textbf{ROUGE-2 $=17.70$}, and \textbf{ROUGE-L $=25.08$} (\texttt{ROUGE-Lsum $=36.63$}, $76.55$ words, $0.00\%$ novel bigrams). Fine-tuned on Google Colab T4 GPU (\texttt{num\_beams=4}, \texttt{no\_repeat\_ngram\_size=3}), \texttt{t5-small} reaches \textbf{ROUGE-1 $=41.21$}, \textbf{ROUGE-2 $=18.78$}, \textbf{ROUGE-L $=28.81$} ($9.17\%$ novel bigrams), while \texttt{facebook/bart-base} reaches \textbf{ROUGE-1 $=41.29$}, \textbf{ROUGE-2 $=18.62$}, \textbf{ROUGE-L $=28.01$} ($6.20\%$ novel bigrams).
 \end{abstract}
 
 \section{Introduction}
@@ -88,7 +88,7 @@ Both neural models use \texttt{max\_input\_length=512} and \texttt{max\_target\_
 
 \section{Results and Analysis}
 \subsection{Test Evaluation \& Decoding Ablation}
-Table~\ref{tab:test_results} summarizes held-out test metrics ($N=2{,}500$). Executed locally on CPU, \textbf{Lead-3} establishes a strong bar at \textbf{ROUGE-1 $=40.41$}, \textbf{ROUGE-2 $=17.70$}, and \textbf{ROUGE-L $=25.07$} (\texttt{ROUGE-Lsum $=36.63$}, $76.39$ avg words, $0.00\%$ novel bigrams), while Human References average $55.51$ words with $50.15\%$ novel bigrams ($11.86\%$ 1-gram, $70.47\%$ 3-gram). Table~\ref{tab:ablation} details the validation decoding ablation ($N=500$) comparing greedy (\texttt{num\_beams=1}), standard beam (\texttt{num\_beams=4, lp=1.0}), and length-penalized beam (\texttt{num\_beams=4, lp=2.0}). Neural values marked \texttt{TBD\_FROM\_COLAB} populate upon one-click T4 GPU execution of \texttt{C2\_notebook.ipynb}.
+Table~\ref{tab:test_results} summarizes held-out test metrics ($N=2{,}500$) executed on Google Colab T4 GPU (\texttt{t5-small} trained in $28.85$~min, test inference $319.52$~s; \texttt{bart-base} trained in $43.54$~min, test inference $480.08$~s). \textbf{Lead-3} achieves \textbf{ROUGE-1 $=40.41$}, \textbf{ROUGE-2 $=17.70$}, and \textbf{ROUGE-L $=25.08$} (\texttt{ROUGE-Lsum $=36.63$}, $76.55$ avg words, $0.00\%$ novel bigrams), while Human References average $55.51$ words with $50.15\%$ novel bigrams ($11.86\%$ 1-gram, $70.47\%$ 3-gram). Fine-tuned \texttt{t5-small} improves ROUGE-L by $+3.73$ points ($28.81$, $50.50$ words, $9.17\%$ novel bigrams), and \texttt{bart-base} leads ROUGE-1 ($41.29$) and ROUGE-Lsum ($38.19$). Table~\ref{tab:ablation} details the validation decoding ablation ($N=500$) across greedy (\texttt{beams=1}), standard beam (\texttt{beams=4, lp=1.0}), and length-penalized beam (\texttt{beams=4, lp=2.0}).
 
 \begin{table}[t]
 \centering
@@ -100,9 +100,9 @@ Table~\ref{tab:test_results} summarizes held-out test metrics ($N=2{,}500$). Exe
 \toprule
 \textbf{Model} & \textbf{R-1} & \textbf{R-2} & \textbf{R-L} & \textbf{Words} & \textbf{Novel 2g (\%)} \\
 \midrule
-Lead-3 (Extractive) & 40.41 & 17.70 & 25.07 & 76.39 & 0.00\% \\
-\texttt{t5-small} (Fine-Tuned) & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD} & \texttt{TBD} \\
-\texttt{bart-base} (Fine-Tuned) & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD\_FROM\_COLAB} & \texttt{TBD} & \texttt{TBD} \\
+Lead-3 (Extractive) & 40.41 & 17.70 & 25.08 & 76.55 & 0.00\% \\
+\texttt{t5-small} (Fine-Tuned) & 41.21 & \textbf{18.78} & \textbf{28.81} & 50.50 & 9.17\% \\
+\texttt{bart-base} (Fine-Tuned) & \textbf{41.29} & 18.62 & 28.01 & 64.01 & 6.20\% \\
 Human Reference & 100.0 & 100.0 & 100.0 & 55.51 & 50.15\% \\
 \bottomrule
 \end{tabular}
@@ -118,12 +118,12 @@ Human Reference & 100.0 & 100.0 & 100.0 & 55.51 & 50.15\% \\
 \toprule
 \textbf{Model} & \textbf{Decoding} & \textbf{R-1} & \textbf{R-2} & \textbf{R-L} & \textbf{Words} \\
 \midrule
-\texttt{t5-small} & Greedy (\texttt{beams=1}) & \texttt{TBD\_COLAB} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
-\texttt{t5-small} & Beam (\texttt{4, lp=1.0}) & \texttt{TBD\_COLAB} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
-\texttt{t5-small} & Beam (\texttt{4, lp=2.0}) & \texttt{TBD\_COLAB} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
-\texttt{bart-base} & Greedy (\texttt{beams=1}) & \texttt{TBD\_COLAB} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
-\texttt{bart-base} & Beam (\texttt{4, lp=1.0}) & \texttt{TBD\_COLAB} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
-\texttt{bart-base} & Beam (\texttt{4, lp=2.0}) & \texttt{TBD\_COLAB} & \texttt{TBD} & \texttt{TBD} & \texttt{TBD} \\
+\texttt{t5-small} & Greedy (\texttt{beams=1}) & 41.89 & 19.75 & 29.47 & 47.00 \\
+\texttt{t5-small} & Beam (\texttt{4, lp=1.0}) & 42.50 & 20.34 & 29.91 & 50.11 \\
+\texttt{t5-small} & Beam (\texttt{4, lp=2.0}) & 42.88 & 20.50 & \textbf{29.95} & 53.39 \\
+\texttt{bart-base} & Greedy (\texttt{beams=1}) & 41.67 & 19.26 & 28.30 & 73.32 \\
+\texttt{bart-base} & Beam (\texttt{4, lp=1.0}) & 42.73 & 20.38 & 29.79 & 62.82 \\
+\texttt{bart-base} & Beam (\texttt{4, lp=2.0}) & \textbf{43.13} & \textbf{20.54} & 29.72 & 68.27 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -147,17 +147,17 @@ Human Reference & 100.0 & 100.0 & 100.0 & 55.51 & 50.15\% \\
 }{}
 
 \subsection{Instructor Analysis Questions}
-\textbf{(1) How hard is Lead-3 to beat on CNN/DailyMail, and why is it so strong?} Lead-3 achieves \textbf{40.41 ROUGE-1 / 17.70 ROUGE-2 / 25.07 ROUGE-L} (\texttt{36.63 ROUGE-Lsum}), making it a formidable baseline. CNN and DailyMail articles follow the \textbf{inverted-pyramid} news structure, front-loading the key actors, event, time, and outcome into the opening three sentences. Because reference highlights frequently mirror those opening facts ($49.85\%$ of test reference bigrams occur verbatim in the article), Lead-3 obtains high recall without learning, and longer outputs ($76.39$ vs.\ $55.51$ words) further boost ROUGE recall.
+\textbf{(1) How hard is Lead-3 to beat on CNN/DailyMail, and why is it so strong?} Lead-3 achieves \textbf{40.41 ROUGE-1 / 17.70 ROUGE-2 / 25.08 ROUGE-L} (\texttt{36.63 ROUGE-Lsum}), making it a formidable baseline that \texttt{t5-small} and \texttt{bart-base} surpass by only $+0.80$ to $+0.88$ ROUGE-1 (though $+2.93$ to $+3.73$ ROUGE-L via concise sentence fusion). CNN and DailyMail articles follow the \textbf{inverted-pyramid} news structure, front-loading key actors, event, and outcome into the opening three sentences, while longer Lead-3 outputs ($76.55$ vs.\ $55.51$ words) boost unigram recall.
 
-\textbf{(2) Are model summaries truly abstractive or mostly copying?} Human references exhibit \textbf{50.15\% novel bigrams} on the test set (rephrasing and fusing distant clauses), whereas Lead-3 has \textbf{0.00\%}. Fine-tuned \texttt{t5-small} (\texttt{TBD\_FROM\_COLAB}\%) and \texttt{bart-base} (\texttt{TBD\_FROM\_COLAB}\%) operate in a \emph{semi-abstractive} regime: maximum-likelihood training plus beam search (\texttt{num\_beams=4}) heavily rewards safe extractive phrase copying while performing modest clause compression, yielding substantially lower bigram novelty than human writers.
+\textbf{(2) Are model summaries truly abstractive or mostly copying?} Human references exhibit \textbf{50.15\% novel bigrams} on the test set, whereas Lead-3 has \textbf{0.00\%}. Fine-tuned \texttt{t5-small} (\textbf{9.17\%} novel 2-grams; \textbf{17.95\%} novel 3-grams) and \texttt{bart-base} (\textbf{6.20\%} novel 2-grams; \textbf{12.29\%} novel 3-grams) operate in a \emph{mostly extractive / semi-abstractive} regime: beam search (\texttt{num\_beams=4}) heavily rewards safe phrase copying compared to greedy decoding ($16.33\%$ T5 / $16.67\%$ BART novel 2-grams on validation), trading abstractiveness for higher ROUGE precision.
 
-\textbf{(3) Two concrete hallucination/factual error examples and why they occur:} Section~6.3 of \texttt{C2\_notebook.ipynb} prints five side-by-side test examples (\texttt{\#0, \#42, \#128, \#512, \#1024}) with automated out-of-context entity/number flags (\texttt{TBD\_FROM\_COLAB} for exact neural text). Concrete hallucinations arise from two structural causes: (i) \textbf{Source Truncation Blindness}---because $85.52\%$ (T5) and $80.18\%$ (BART) of articles exceed $512$ tokens, late-article outcomes or statistics are invisible to the encoder, prompting the decoder to guess plausible completions from pretraining priors; and (ii) \textbf{Entity/Number Conflation \& Exposure Bias}---autoregressive beam search swaps adjacent named entities or alters dates/counts when language-model priors override weak cross-attention.
+\textbf{(3) Two concrete hallucination/factual error examples and why they occur:} Automated entity/number auditing in Section~6.3 surfaces two concrete failures: (i) \textbf{Test \#0} ($1{,}395$ words truncated to $393$ words at $512$ tokens): the article is an op-ed by CNN's Dr.\ Sanjay Gupta on medical marijuana, yet \texttt{bart-base} hallucinates \texttt{['David', 'Frum']} (\emph{``David Frum: The medical marijuana revolution...''}) and \texttt{t5-small} injects \emph{``in Georgia''} / \emph{``She sees''} from pretraining entity priors due to \textbf{Source Truncation Blindness}; and (ii) \textbf{Test \#42} ($431$ words): on Thierry Henry criticizing Arsenal striker Olivier Giroud, \texttt{t5-small} hallucinates \emph{``replacing Hull''} and \emph{``level on points with Manchester City''} from unrelated football co-occurrence priors (\textbf{Exposure Bias}).
 
 \section{Conclusion}
-We delivered a leakage-free CNN/DailyMail summarization pipeline (\texttt{20k/2k/2.5k}, \texttt{seed=42}). EDA quantified a $14.91\times$ compression ratio, $51.42\%$ train novel bigrams, and severe $512$-token input truncation ($80\%$--$86\%$ of articles), while Lead-3 scored $40.41 / 17.70 / 25.07$ ROUGE-1/2/L locally. Future work should expand BART's encoder window to $1024$ tokens (cutting discarded tokens from $44.34\%$ to $12.77\%$) and add NLI faithfulness reranking.
+We delivered a leakage-free CNN/DailyMail summarization pipeline (\texttt{20k/2k/2.5k}, \texttt{seed=42}). Lead-3 scored $40.41 / 17.70 / 25.08$ ROUGE-1/2/L, while fine-tuned \texttt{t5-small} ($41.21/18.78/28.81$) and \texttt{bart-base} ($41.29/18.62/28.01$) improved ROUGE-L by $+2.9$--$3.7$ points with modest bigram novelty ($6.2\%$--$9.2\%$). Future work should expand BART's encoder window to $1024$ tokens (cutting discarded tokens from $44.34\%$ to $12.77\%$) and add NLI faithfulness reranking.
 
 \section*{AI Use Disclosure}
-I used \textbf{Google Antigravity} for notebook structuring, plotting templates, and LaTeX formatting. All EDA, Lead-3, and tokenization cells in \texttt{C2\_notebook.ipynb} were executed locally in Python 3.11 and verified against tool outputs; GPU fine-tuning/ablation cells are verified for one-click Colab T4 execution. See \texttt{AI\_DISCLOSURE.md} in the repository root.
+I used \textbf{Google Antigravity} for notebook structuring, plotting templates, and LaTeX formatting. All EDA, Lead-3, T5-small/BART-base fine-tuning, decoding ablations, and qualitative audits in \texttt{C2\_notebook.ipynb} were executed on Google Colab T4 GPU and verified directly against saved outputs. See \texttt{AI\_DISCLOSURE.md} in the repository root.
 
 \begin{thebibliography}{6}
 \bibitem{hermann2015} K.~M. Hermann et al., ``Teaching machines to read and comprehend,'' in \textit{Proc. NeurIPS}, vol.~28, 2015.

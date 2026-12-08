@@ -1,4 +1,5 @@
-# Dataset files (do not commit datasets to GitHub)
+# Dataset files & archives (do not commit datasets or zip archives to GitHub)
+*.zip
 data/*.csv
 data/*.zip
 data/*.jpg
